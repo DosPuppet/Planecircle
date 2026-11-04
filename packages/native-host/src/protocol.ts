@@ -20,6 +20,9 @@ import type { FromWorker, ToWorker } from "@mtgx/client/protocol";
 import type { CardFace, Color, Format, GameEvent, GameRecord, GameView } from "@mtgx/engine";
 import type { ClientMessage, ServerMessage } from "@mtgx/server/protocol";
 
+/** The card catalog file the `catalog` request writes (its C# types are generated with the protocol's). */
+export type { Catalog } from "@mtgx/cards/catalog";
+
 /** Version of this host protocol: advanced on any incompatible change of `HostIn`/`HostOut`. */
 export const HOST_PROTOCOL = 1;
 
@@ -40,6 +43,8 @@ export interface DeckParts {
 export type HostRequest =
   /** Writes the card catalog (`@mtgx/cards/catalog`, about 6 MB of JSON) to `path`. */
   | { kind: "catalog"; path: string }
+  /** The French catalog of every text (engine, server, cards, web client), keyed by the English text. */
+  | { kind: "locales" }
   | { kind: "validate"; deck: DeckParts; format?: Format }
   /** Reads a decklist text (MTGA, MTGO, English or French names). */
   | { kind: "parse"; text: string }
@@ -61,6 +66,7 @@ export type HostReply =
   /** The request failed (English, for the logs). */
   | { kind: "error"; message: string }
   | { kind: "catalog"; path: string; cards: number }
+  | { kind: "locales"; fr: Record<string, string> }
   | { kind: "validate"; validation: DeckValidation }
   | { kind: "parse"; parsed: ParsedDeck }
   | { kind: "serialize"; text: string }

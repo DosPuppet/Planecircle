@@ -10,7 +10,8 @@
     "./fxmap": "./src/board3d/fxmap.ts",
     "./i18n": "./src/i18n.ts",
     "./local-game": "./src/worker/localGame.ts",
-    "./protocol": "./src/protocol.ts"
+    "./protocol": "./src/protocol.ts",
+    "./translate": "./src/translate.ts"
   },
   "scripts": {
     "dev": "vite",

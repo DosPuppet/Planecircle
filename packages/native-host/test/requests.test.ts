@@ -80,7 +80,7 @@ describe("native host: enrichment", () => {
     const fr = enriched.flatMap((e) => e.log.fr);
     expect(en.length).toBeGreaterThan(10);
     expect(fr.length).toBe(en.length);
-    expect(fr.some((l) => /Vous|vous/.test(l.text))).toBe(true);
+    expect(fr.some((l) => /Vous|vous/.test(l.text))).toBe(true); // i18n-ignore: checks the French log
     expect(en.some((l) => l.kind === "turn")).toBe(true);
     expect(enriched.some((e) => e.cues.some((c) => c.key === "land"))).toBe(true);
     expect(enriched.some((e) => e.fx.some((f) => f.kind === "dust"))).toBe(true);
@@ -96,7 +96,7 @@ describe("native host: requests", () => {
     const parsed = (await ask({ kind: "parse", text }, "parse")).parsed;
     expect(parsed.main.reduce((n, [c]) => n + c, 0)).toBe(40);
     expect(parsed.issues).toEqual([]);
-    const fr = await ask({ kind: "parse", text: "4 Forêt\n" }, "parse");
+    const fr = await ask({ kind: "parse", text: "4 Forêt\n" }, "parse"); // i18n-ignore: a French decklist is read
     expect(fr.parsed.main).toEqual([[4, "Forest"]]);
 
     const { link } = await ask({ kind: "link", deck: { name: "Vert", main: GREEN.main }, origin: "https://example.org" }, "link");

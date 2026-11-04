@@ -473,7 +473,7 @@ ${body}
 export function nativeOptions(root: string): DtoGenOptions {
   return {
     entry: join(root, "packages", "native-host", "src", "protocol.ts"),
-    roots: ["HostIn", "HostOut"],
+    roots: ["HostIn", "HostOut", "Catalog"],
     namespace: "Planecircle.Core.Protocol",
     tsconfig: join(root, "tsconfig.base.json"),
     discriminators: ["type", "kind"],

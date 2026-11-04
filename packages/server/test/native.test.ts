@@ -24,7 +24,7 @@ describe("native client: card catalog of the server", () => {
     expect(catalog.cards.length).toBeGreaterThan(5000);
     const forest = catalog.cards.find((c) => c.name === "Forest");
     expect(forest?.legal.standard).toBe(true);
-    expect(forest?.fr?.name).toBe("Forêt");
+    expect(forest?.fr?.name).toBe("Forêt"); // i18n-ignore: the French name of a card
     expect(catalog.decks.some((d) => d.id === "welcome-green")).toBe(true);
     expect(catalog.names.cards.length).toBeGreaterThan(5000);
 

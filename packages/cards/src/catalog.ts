@@ -83,7 +83,9 @@ export interface CatalogCard {
 export interface CatalogSet {
   code: string;
   name: string;
-  [info: string]: unknown;
+  nameFr: string;
+  /** Reprint set (Special Guests, bonus sheets): outside Standard, playable in Unlimited. */
+  reprint?: true;
 }
 
 export interface Catalog {
@@ -153,7 +155,7 @@ export function buildCatalog(): Catalog {
       .filter((c) => !c.meldResult)
       .map(entry),
     decks: DECKS,
-    sets: SETS.map(({ data: _data, scripts: _scripts, ...info }) => info),
+    sets: SETS.map((s) => ({ code: s.code, name: s.name, nameFr: s.nameFr, ...(s.reprint ? { reprint: true as const } : {}) })),
     names: nameCatalog(),
     creatureTypes: CREATURE_TYPES,
   };

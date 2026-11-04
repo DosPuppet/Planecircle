@@ -9,6 +9,7 @@ import { buildCatalog } from "@mtgx/cards/catalog";
 import { findPrinting } from "@mtgx/cards/printings";
 import { withBasicLands } from "@mtgx/client/auto-lands";
 import { deckLink, decodeDeck, sharedDeckData } from "@mtgx/client/deck-share";
+import { frenchCatalog } from "@mtgx/client/translate";
 import {
   type CardFace,
   filterEvents,
@@ -76,6 +77,8 @@ export function answer(r: HostRequest): HostReply {
       writeFileSync(r.path, JSON.stringify(catalog));
       return { kind: "catalog", path: r.path, cards: catalog.cards.length };
     }
+    case "locales":
+      return { kind: "locales", fr: { ...frenchCatalog() } };
     case "validate":
       return { kind: "validate", validation: validateDeck(r.deck, CARDS, r.format) };
     case "parse":

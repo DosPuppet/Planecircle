@@ -16,6 +16,11 @@ export type Lang = "fr" | "en";
 
 const FRENCH: Record<string, string> = Object.assign({}, engineFr, serverFr, ...Object.values(FRENCH_CATALOGS), clientFr);
 
+/** The merged French catalog (the native client renders the same texts with it: `locales` request of its host). */
+export function frenchCatalog(): Readonly<Record<string, string>> {
+  return FRENCH;
+}
+
 let current: Lang = "fr";
 
 /** Language of `t()` outside components; kept by the store in step with its `lang`. */
