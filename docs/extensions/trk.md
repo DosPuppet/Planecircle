@@ -170,3 +170,19 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
   kind"), Kira Nerys, Firebrand (creatures entering tapped and attacking while you attack), Nog, Ambitious Cadet (a
   creature that changes its types and gains abilities).
 - **Tests:** 10 rules tests ("Star Trek: multicolored").
+
+## Sublot A7: colorless cards and lands ✅ (273 / 296)
+
+- **Artifacts (15):** Class-F Shuttlecraft, Combadge, Crystalline Entity, Cybernetic Specialist, Deep Space 9,
+  Engineered Explosives, Isolinear Processor, Replicator, Sickbay, Tea, Earl Grey, Hot, Tricorder, Type-2 Phaser, U.S.S.
+  Cerritos, Following Up, U.S.S. Enterprise-D, Galaxy-Class, Warp Core.
+- **Lands (22):** the ten Planets (`planet`: tapped, 1 life, two colors: Andoria, Bajor, Cardassia Prime, Earth, Sector
+  001, Ferenginar, Orion, Qo'noS, Risa, Romulus, Vulcan), the five outposts (`outpost`: tapped unless two other lands,
+  a mode as they enter untapped: Federation Outpost, Ni'Var Science Academy, Q Continuum, Quark's Bar, The Unicomplex),
+  the five anomalies (`anomaly`: sacrificed for an effect and a New Planet: Artificial, Gaseous, Spatial, Subspace and
+  Temporal Anomaly), Unexplored Territory, Starfleet Academy.
+- **Forms:** sunburst (Engineered Explosives) is `entersWith` with `amount.colorsSpent` charge counters; Tea, Earl Grey,
+  Hot's modal ability is `modal: true` (a dilemma).
+- **Approximation:** Combadge reads "another creature with a Communicator attached" as "another equipped creature".
+- **Left for later:** The Holodeck (a permanent card from outside the game).
+- **Tests:** 10 rules tests ("Star Trek: colorless cards and lands").

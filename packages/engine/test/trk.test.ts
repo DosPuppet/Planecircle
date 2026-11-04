@@ -1127,3 +1127,124 @@ describe("Star Trek: multicolored", () => {
     expect(s.players.p1?.hand).toHaveLength(2);
   });
 });
+
+describe("Star Trek: colorless cards and lands", () => {
+  it("Planets: enter tapped and gain 1 life", () => {
+    let s = scenario({ p1: { hand: ["Vulcan"] } });
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Vulcan") }));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Vulcan")]?.tapped).toBe(true);
+    expect(s.players.p1?.life).toBe(21);
+  });
+
+  it("Outposts: untapped with two other lands, a mode as they enter; tapped otherwise, nothing", () => {
+    let s = scenario({ p1: { battlefield: lands("Plains", 2), hand: ["Federation Outpost"] } });
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Federation Outpost") }), (req) =>
+      req.intent === "triggerMode" ? ["0"] : undefined,
+    );
+    expect(s.objects[idOf(s, "p1", "battlefield", "Federation Outpost")]?.tapped).toBe(false);
+    expect(s.players.p1?.life).toBe(22);
+    let t = scenario({ p1: { battlefield: lands("Plains", 1), hand: ["Federation Outpost"] } });
+    t = settle(act(t, "p1", { type: "playLand", card: idOf(t, "p1", "hand", "Federation Outpost") }));
+    expect(t.objects[idOf(t, "p1", "battlefield", "Federation Outpost")]?.tapped).toBe(true);
+    expect(t.players.p1?.life).toBe(20);
+  });
+
+  it("Subspace Anomaly: two Officers and a tapped New Planet", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Plains", 5), "Subspace Anomaly"] } });
+    const anomaly = idOf(s, "p1", "battlefield", "Subspace Anomaly");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === anomaly && !x.label?.includes("{C}"));
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = settle(act(s, "p1", { type: "activate", source: anomaly, ability: a.ability }));
+    expect(officers(s)).toHaveLength(2);
+    expect(s.battlefield.some((id) => nameOf(s, id) === "New Planet")).toBe(true);
+    expect(idsOf(s, "p1", "graveyard", "Subspace Anomaly")).toHaveLength(1);
+  });
+
+  it("Engineered Explosives: sunburst charge counters; destroys each nonland permanent of that mana value", () => {
+    let s = scenario({
+      p1: { battlefield: ["Plains", "Island", ...lands("Mountain", 2)], hand: ["Engineered Explosives"] },
+      p2: { battlefield: ["Bear Cub", "Llanowar Elves"] },
+    });
+    s = settle(cast(s, "p1", "Engineered Explosives", { x: 2 }));
+    const ee = idOf(s, "p1", "battlefield", "Engineered Explosives");
+    const charge = s.objects[ee]?.counters.charge ?? 0;
+    expect(charge).toBeGreaterThanOrEqual(1);
+    const t = scenario({
+      p1: { battlefield: [...lands("Mountain", 2), { name: "Engineered Explosives", counters: { charge: 2 } }] },
+      p2: { battlefield: ["Bear Cub", "Llanowar Elves"] },
+    });
+    const ex = idOf(t, "p1", "battlefield", "Engineered Explosives");
+    const ab = legalActions(t, "p1").find((x) => x.type === "activate" && x.source === ex);
+    if (ab?.type !== "activate") throw new Error("no ability");
+    const u = settle(act(t, "p1", { type: "activate", source: ex, ability: ab.ability }));
+    expect(idsOf(u, "p2", "graveyard", "Bear Cub")).toHaveLength(1);
+    expect(idsOf(u, "p2", "battlefield", "Llanowar Elves")).toHaveLength(1);
+  });
+
+  it("Tea, Earl Grey, Hot: draws as it enters; its modal ability is a dilemma", () => {
+    let s = scenario({ p1: { battlefield: lands("Island", 4), hand: ["Tea, Earl Grey, Hot"], library: lands("Island", 3) } });
+    s = settle(cast(s, "p1", "Tea, Earl Grey, Hot"));
+    expect(s.players.p1?.hand).toHaveLength(1);
+    const tea = idOf(s, "p1", "battlefield", "Tea, Earl Grey, Hot");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === tea && x.label?.includes("3 life"));
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = settle(act(s, "p1", { type: "activate", source: tea, ability: a.ability }));
+    expect(s.players.p1?.life).toBe(23);
+    expect(dilemmas(s)).toBe(1);
+  });
+
+  it("Crystalline Entity: cast, it destroys all nonartifact creatures", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 8), "Bear Cub", "Tenacious Drone"], hand: ["Crystalline Entity"] },
+      p2: { battlefield: ["Serra Angel"] },
+    });
+    s = settle(cast(s, "p1", "Crystalline Entity"));
+    expect(idsOf(s, "p1", "graveyard", "Bear Cub")).toHaveLength(1);
+    expect(idsOf(s, "p2", "graveyard", "Serra Angel")).toHaveLength(1);
+    expect(idsOf(s, "p1", "battlefield", "Tenacious Drone")).toHaveLength(1);
+  });
+
+  it("Deep Space 9: the permanent cards among the top four onto the battlefield", () => {
+    let s = scenario({
+      p1: {
+        battlefield: lands("Island", 9),
+        hand: ["Deep Space 9"],
+        library: ["Bear Cub", "Opt", "Forest", "Burst Lightning", "Island"],
+      },
+    });
+    s = settle(cast(s, "p1", "Deep Space 9"));
+    expect(idsOf(s, "p1", "battlefield", "Bear Cub")).toHaveLength(1);
+    expect(idsOf(s, "p1", "battlefield", "Forest")).toHaveLength(1);
+    expect(s.exile.filter((id) => ["Opt", "Burst Lightning"].includes(nameOf(s, id) ?? ""))).toHaveLength(2);
+  });
+
+  it("Combadge: casting it copies it (a token Combadge)", () => {
+    let s = scenario({ p1: { battlefield: lands("Island", 3), hand: ["Combadge"] } });
+    s = settle(cast(s, "p1", "Combadge"));
+    const badges = idsOf(s, "p1", "battlefield", "Combadge");
+    expect(badges).toHaveLength(2);
+    expect(badges.filter((id) => s.objects[id]?.isToken)).toHaveLength(1);
+  });
+
+  it("Sickbay: 1 life per creature entering; X +1/+1 counters, 1 plus the life gained this turn", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Forest", 2), "Sickbay"], hand: ["Bear Cub"] } });
+    s = settle(cast(s, "p1", "Bear Cub"));
+    expect(s.players.p1?.life).toBe(21);
+    s = settle(advanceUntil(s, (x) => x.turn.step === "beginCombat" && x.stack.length > 0));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Bear Cub")]?.counters["+1/+1"]).toBe(2);
+  });
+
+  it("Starfleet Academy: federation mana of one color", () => {
+    let s = scenario({
+      p1: { battlefield: ["Starfleet Academy", ...lands("Plains", 5), "Sulu, Space Swashbuckler", "Hologram Janeway"] },
+    });
+    const academy = idOf(s, "p1", "battlefield", "Starfleet Academy");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === academy && x.label?.includes("Federation"));
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = settle(act(s, "p1", { type: "activate", source: academy, ability: a.ability }), (req) =>
+      req.type === "pick" && req.options.includes("U") ? ["U"] : undefined,
+    );
+    // Human, Pilot, Illusion, Officer: four.
+    expect(Object.values(s.players.p1?.manaPool ?? {}).reduce((n, v) => n + v, 0)).toBe(4);
+  });
+});

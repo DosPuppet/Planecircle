@@ -95,6 +95,7 @@ In the order they were added, set by set.
 - **Star Trek (`docs/extensions/trk.md`):**
   - `timing` The Wrath of Khan: chapter I gains control of the damaged creature (untapped, with haste) as the chapter resolves, not "at the beginning of the next combat this turn" (no delayed trigger at that step): the creature can be used in the first main phase.
   - `rule` Species 8472: "can't be the target of abilities from artifact sources your opponents control" is hexproof from opposing artifacts, which also covers an opposing artifact spell that would target it (an Aura or Equipment artifact spell).
+  - `rule` Combadge: "while you control another creature with a Communicator attached to it" reads "another equipped creature" (any Equipment).
   - `rule` Beam me up is cast like flashback (the `flashback` cast option with the cost "return a creature you control to its owner's hand", `BEAM_ME_UP_RETURN`): an effect that would read "cast with flashback" would count it (no card of the catalog reads it).
 - **Reprints, "Unlimited" (`docs/extensions/reprints.md`):**
   - `timing` Gemstone Caverns: the card exiled from the hand is asked at the first check of the game (the first upkeep, before anyone has priority) rather than before the game begins (PLAN-M M11c; suggestion: the nonland card of lowest mana value);
