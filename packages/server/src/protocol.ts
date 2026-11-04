@@ -22,10 +22,15 @@ import type { AutopilotSettings, CardFace, Decision, Format, GameEvent, GameReco
  */
 export const PROTOCOL_VERSION = 6;
 
-/** Client versions (protocol and engine rules). */
+/**
+ * Client versions (protocol and engine rules). `client: "native"`: the native client (Planecircle Native), checked on
+ * the protocol only, with a floor on its rules (`version.ts`); `build`: its build, for the logs.
+ */
 export interface ClientVersion {
   protocol: number;
   rules: number;
+  client?: "native";
+  build?: string;
 }
 
 /** Seats of a room (two to four players): the player ids in the engine. */

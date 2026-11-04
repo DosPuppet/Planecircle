@@ -16,9 +16,11 @@ import { AiPool } from "./aiPool";
 import { type ClientMessage, PROTOCOL_VERSION, type ServerMessage } from "./protocol";
 import { ClientError, DEFAULT_CONFIG, ipKey, type Peer, type Room, type RoomConfig, RoomManager } from "./rooms";
 import { cleanSettings, isDecision } from "./validate";
+import { nativeInfo, versionRefusal } from "./version";
 
 export type { ClientMessage, Clock, RoomInfo, Seat, ServerMessage } from "./protocol";
 export { DEFAULT_CONFIG, type RoomConfig } from "./rooms";
+export { MIN_NATIVE_RULES } from "./version";
 
 export interface ServerOptions {
   port?: number;
@@ -353,6 +355,8 @@ function serveDir(spec: ServedDir, dir: string | undefined, req: IncomingMessage
 
 /** Server version: the commit, set at build time (`tools/build-server.ts`); "dev" under tsx. */
 const BUILD = process.env.MTGX_BUILD ?? "dev";
+/** Public versions for the native client (`version.ts` `nativeInfo`): checked before it connects. */
+const NATIVE_INFO = "/native/info";
 
 /**
  * Server health. A direct local request (no proxy header: pm2, `deploy/update.sh`, monitoring) gets the details as JSON
@@ -409,6 +413,12 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   const handle = (req: IncomingMessage, res: ServerResponse) => {
     if (req.url === "/healthz") {
       healthz(req, res, rooms, aiPool);
+      return;
+    }
+    if (req.url === NATIVE_INFO) {
+      res
+        .writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" })
+        .end(`${JSON.stringify(nativeInfo(BUILD))}\n`);
       return;
     }
     if (req.url?.startsWith(SCRY_PREFIX)) {
@@ -503,8 +513,8 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
           case "join":
           case "rejoin": {
             if (current) throw new ClientError("state", msg("You are already in a room."));
-            if (message.version?.protocol !== PROTOCOL_VERSION || message.version?.rules !== RULES_VERSION)
-              throw new ClientError("version", msg("A new version of Planecircle is available: reload the page."));
+            const refusal = versionRefusal(message.version);
+            if (refusal) throw new ClientError("version", refusal);
             if (message.type === "create")
               current = rooms.create(message.name, message.deck, peer, {
                 sideboard: message.sideboard,

@@ -1,0 +1,18 @@
+{
+  "name": "@mtgx/native-host",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/main.ts",
+    "./protocol": "./src/protocol.ts"
+  },
+  "dependencies": {
+    "@mtgx/ai": "^0.1.0",
+    "@mtgx/cards": "^0.1.0",
+    "@mtgx/client": "^0.1.0",
+    "@mtgx/engine": "^0.1.0",
+    "@mtgx/server": "^0.1.0",
+    "ws": "^8.21.3"
+  }
+}

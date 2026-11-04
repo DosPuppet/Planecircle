@@ -27,6 +27,7 @@
  "This game is already open elsewhere.": "Cette partie est déjà ouverte ailleurs.",
  "This game no longer exists.": "Cette partie n'existe plus.",
  "This room is full.": "Ce salon est complet.",
+ "This version of Planecircle Native cannot play on this server: update the game.": "Cette version de Planecircle Native ne peut pas jouer sur ce serveur : mettez le jeu à jour.",
  "Too many games against the AI in progress on the server, try again later.": "Trop de parties contre l'IA en cours sur le serveur, réessayez plus tard.",
  "Too many messages: slow down.": "Trop de messages : ralentissez.",
  "Too many rooms open from this address: close one before creating another.": "Trop de salons ouverts depuis cette adresse : fermez-en un avant d'en créer un autre.",

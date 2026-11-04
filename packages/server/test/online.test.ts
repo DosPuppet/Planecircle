@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { WebSocket } from "ws";
 import { type RunningServer, startServer } from "../src/index";
 import { checkDeck, ipKey } from "../src/rooms";
+import { MIN_NATIVE_RULES } from "../src/version";
 import { Client, duel, GREEN, RED, server, VERSION } from "./helpers";
 
 let srv: RunningServer | null = null;
@@ -76,6 +77,29 @@ describe("salons", () => {
     expect((await c.next("error")).code).toBe("version");
     c.send({ type: "rejoin", token: "x", version: { protocol: VERSION.protocol + 1, rules: VERSION.rules } });
     expect((await c.next("error")).code).toBe("version");
+  });
+
+  it("accepts a native client on the protocol only, its rules at least MIN_NATIVE_RULES; /native/info gives the versions", async () => {
+    const port = await start();
+    const info = await (await fetch(`http://127.0.0.1:${port}/native/info`)).json();
+    expect(info).toEqual({ protocol: VERSION.protocol, rules: RULES_VERSION, minNativeRules: MIN_NATIVE_RULES, build: "dev" });
+    const c = await Client.connect(port);
+    clients.push(c);
+    const native = (rules: number, protocol = VERSION.protocol) => ({
+      protocol,
+      rules,
+      client: "native" as const,
+      build: "test",
+    });
+    c.send({ type: "create", name: "Eve", deck: GREEN, version: native(MIN_NATIVE_RULES - 1) });
+    const old = await c.next("error");
+    expect(old.code).toBe("version");
+    expect(old.message).toContain("Planecircle Native");
+    c.send({ type: "create", name: "Eve", deck: GREEN, version: native(RULES_VERSION, VERSION.protocol + 1) });
+    expect((await c.next("error")).code).toBe("version");
+    // An older native build (rules behind the server's, above the floor) plays: the rules run on the server.
+    c.send({ type: "create", name: "Eve", deck: GREEN, version: native(MIN_NATIVE_RULES) });
+    expect((await c.next("room")).room.status).toBe("waiting");
   });
 
   it("accepts a 40-card welcome deck as is, not an arbitrary 40-card deck", () => {
