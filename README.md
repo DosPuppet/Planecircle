@@ -26,7 +26,7 @@ The target scope before any set is the **Standard format**: constructed, 60 card
 
 Cards were covered **set by set, at 100% before moving on to the next** (except during the "meta" phase of plan P4, see below): every card legal in Standard is playable. All Standard sets are imported (texts, legalities, faces); a card the engine does not handle would appear greyed out in the deckbuilder, marked "coming soon".
 
-**Sets legal in Standard as of 2026-09-25** (source: Scryfall, to be rechecked at each rotation):
+**Sets legal in Standard as of 2026-11-13** (source: Scryfall, to be rechecked at each rotation; Star Trek was imported before its release, legal in Scryfall's `future` Standard):
 
 | Set | Cards handled |
 |---|---|
@@ -49,8 +49,9 @@ Cards were covered **set by set, at 100% before moving on to the next** (except 
 | **Marvel's Spider-Man (SPM)** | ✅ 188 / 188 |
 | **Teenage Mutant Ninja Turtles (TMT)** | ✅ 188 / 188 |
 | **The Hobbit (HOB)** | ✅ 188 / 188 |
+| **Star Trek (TRK)** | ✅ 296 / 296 |
 
-In total, **5,164 playable cards** out of 5,164 cards legal in Standard (100%, checked every week against Scryfall: `tools/check-legality.ts`). The lines above add up to 5,177 cards: they also count the 13 banned cards, which are handled but refused by deck validation, except in the "Unlimited" format (chosen on the home screen, against the AI, and when creating an online game), which accepts any card in the catalog regardless of its legality.
+In total, **5,460 playable cards** out of 5,460 cards legal in Standard (100%, checked every week against Scryfall: `tools/check-legality.ts`). The lines above add up to 5,473 cards: they also count the 13 banned cards, which are handled but refused by deck validation, except in the "Unlimited" format (chosen on the home screen, against the AI, and when creating an online game), which accepts any card in the catalog regardless of its legality.
 
 **Reprints, for the Unlimited format** (plan G, history in `docs/history.md`): the Special Guests and the bonus sheets released with the sets above, outside Standard, with the illustration of the reprint. Cards with Commander-only mechanics (partner, eminence…) wait for a Commander deck that asks for them (plan E).
 
@@ -64,6 +65,7 @@ In total, **5,164 playable cards** out of 5,164 cards legal in Standard (100%, c
 | Mystical Archive (SOA) | 37 / 37 |
 | Source Material (PZA) | 15 / 15 |
 | Jurassic World Collection (REX) | 20 / 20 |
+| Stardates (SDS) | 16 / 17 |
 
 **Meta decks (plan P4, phase 1 finished):** before finishing the last sets one by one, the cards of the most played Standard decks were written (MTGGoldfish survey of 2026-09-29, `docs/meta/`). The **twenty archetypes surveyed** (88.1% of the meta) are playable, sideboard included; the top five are offered as preconstructed decks (Izzet Spellementals, Mono-Green Landfall, Dimir Midrange, Jund Sacrifice, 4c Control). A few reprints from older sets are also legal because they appear in those sets.
 
@@ -198,7 +200,7 @@ Card images come from Scryfall (`cards.scryfall.io`). Some networks (company, sc
 packages/
   engine/   pure, deterministic engine: JSON state, decisions, rules, autopilot, filtered view, GameHost
             src/model/ (types), src/ops/ (effect processing by domain); guide: docs/engine.md
-  cards/    Scryfall data (data/<set>.json: 20 Standard sets, 8 reprint sets, Commander pseudo-set
+  cards/    Scryfall data (data/<set>.json: 21 Standard sets, 9 reprint sets, Commander pseudo-set
             edh.json), card scripts (src/<ext>/*.ts), Scryfall text reading (src/scryfall.ts), decklists, preconstructed
             decks (decks/*.json: 5 FDN welcome decks, FIN Starter Kit, 5 meta decks, 12 Commander decks)
   ai/       three-level AI (parameterized heuristic, combat by simulation, ISMCTS), random AI (fuzz),
@@ -236,7 +238,7 @@ docs/       engine guide, known approximations, set details, deployment
   - numeric event replacements as data (`eventReplacement`, 616.1): damage, life loss and gain, draw, mill, counters, tokens, mana and untap ("plus N more", "twice that many", prevention, "the next time" shields), in the order most favorable to the affected player;
   - costs: hybrid, additional costs, flashback, reductions, sacrifice or counters as a cost, activation from the graveyard.
 - **Multi-faced cards**: adventures and omens, double-faced cards (transform, modal faces, Sagas on the back), split cards and Rooms, meld; Sagas, Classes and Cases; face-down cards (disguise, cloak, manifest), hidden from the opponent.
-- **Set mechanics**: among others, prepare (FRA), warp and station (EOE), speed, exhaust and Vehicles (DFT), plot, spree and crimes (OTJ), job select and tiered (FIN), Rooms, manifest dread, Eerie, Survival, Delirium and Impending (DSK), Offspring, Gift, Forage, Expend, Valiant and Seasons (BLB), endure, flurry, renew and omens (TDM), blight, Vivid, changeling, behold, wither and conspire (ECL), eminence, myriad, annihilator, delve, casualty and secretly chosen numbers (Commander), Roles, Celebration, Adventures and Bargain (WOE), Repartee, Infusion, Opus, Increment, cascade and miracle (SOS), suspect, disguise, cloak and collect evidence (MKM), waterbending, earthbending, firebending and airbending, and omens (TLA), power-up, teamwork, improvise and shield counters (MSH), Web-slinging, chaos, riot and modified creatures (SPM), sneak attack, Mutagen, Alliance and Vanishing (TMT), Storied, recruit and sharpening counters (HOB). The details per set are in `docs/extensions/`.
+- **Set mechanics**: among others, prepare (FRA), warp and station (EOE), speed, exhaust and Vehicles (DFT), plot, spree and crimes (OTJ), job select and tiered (FIN), Rooms, manifest dread, Eerie, Survival, Delirium and Impending (DSK), Offspring, Gift, Forage, Expend, Valiant and Seasons (BLB), endure, flurry, renew and omens (TDM), blight, Vivid, changeling, behold, wither and conspire (ECL), eminence, myriad, annihilator, delve, casualty and secretly chosen numbers (Commander), Roles, Celebration, Adventures and Bargain (WOE), Repartee, Infusion, Opus, Increment, cascade and miracle (SOS), suspect, disguise, cloak and collect evidence (MKM), waterbending, earthbending, firebending and airbending, and omens (TLA), power-up, teamwork, improvise and shield counters (MSH), Web-slinging, chaos, riot and modified creatures (SPM), sneak attack, Mutagen, Alliance and Vanishing (TMT), Storied, recruit and sharpening counters (HOB), face a dilemma, beam me up, assimilate, strange new worlds and federation (TRK). The details per set are in `docs/extensions/`.
 - **Performance**: `submit` copies the state then mutates it (no Immer); AI simulations use `applyMutable` on a working copy.
 
 ## Adding a card
@@ -267,7 +269,7 @@ Every handled card is played automatically by the smoke test (`packages/ai/test/
 | 4d. FDN, reprints (no. 282 and up) | cards of the starter decks and the Starter Collection | ✅ **241 / 241** (517 / 517 for all of FDN) |
 | 4e. Standard legality | imported Scryfall legalities, list of banned cards, format validation in the deckbuilder | ✅ |
 | 4f. Multi-faced cards | adventures, double-faced, split cards and Rooms, Sagas, Classes, Cases, face-down, meld | ✅ |
-| 4g. Other Standard sets | one set at a time: Reality Fracture ✅, Edge of Eternities ✅, Aetherdrift ✅, Outlaws of Thunder Junction + The Big Score ✅, Final Fantasy ✅, Duskmourn ✅, Bloomburrow ✅, The Lost Caverns of Ixalan ✅, Tarkir: Dragonstorm ✅, Lorwyn Eclipsed ✅, Wilds of Eldraine ✅, Secrets of Strixhaven ✅, Murders at Karlov Manor ✅, Avatar: The Last Airbender ✅, Marvel Super Heroes ✅, Marvel's Spider-Man ✅, Teenage Mutant Ninja Turtles ✅, The Hobbit ✅: all of Standard is covered | ✅ |
+| 4g. Other Standard sets | one set at a time: Reality Fracture ✅, Edge of Eternities ✅, Aetherdrift ✅, Outlaws of Thunder Junction + The Big Score ✅, Final Fantasy ✅, Duskmourn ✅, Bloomburrow ✅, The Lost Caverns of Ixalan ✅, Tarkir: Dragonstorm ✅, Lorwyn Eclipsed ✅, Wilds of Eldraine ✅, Secrets of Strixhaven ✅, Murders at Karlov Manor ✅, Avatar: The Last Airbender ✅, Marvel Super Heroes ✅, Marvel's Spider-Man ✅, Teenage Mutant Ninja Turtles ✅, The Hobbit ✅, Star Trek ✅: all of Standard is covered | ✅ |
 | 5. AI | three selectable levels (beginner, medium, high); evaluation on lasting characteristics; attacks and blocks by simulation; ISMCTS in duels (determinization of hidden information), time budget; AI tournament (`npm run arena`); guide: docs/ai.md | ✅ |
 | 6. Online PvP | 2 to 4 players (Standard, Unlimited, Commander), AI seats: Node `ws` server (`GameHost`, filtered views and faces), room code, rope, reconnection, resume after restart, rematch, BO3 in duels | ✅; pm2 + nginx deployment documented |
 | 7. Finishing touches | sound effects ✅; tablet and phone ✅; Scryfall image relay ✅; replays (seed + decisions) ✅; token images ✅; tutorial ✅; music | in progress |

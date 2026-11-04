@@ -339,6 +339,15 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     en: "flashback",
   },
   {
+    id: "beamMeUp",
+    kind: "ability",
+    name: msg("Beam me up"),
+    help: msg(
+      "Beam me up [cost]: you may cast this card from your graveyard for this cost if you also return a creature you control to its owner's hand. Then it is exiled.",
+    ),
+    en: "beam me up|beamed up",
+  },
+  {
     id: "kicker",
     kind: "ability",
     name: msg("Kicker"),
@@ -1022,6 +1031,24 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     fr: "regard",
   },
   {
+    id: "dilemma",
+    kind: "action",
+    name: msg("Face a dilemma"),
+    help: msg(
+      "You face a dilemma as you choose one or more modes for a spell or ability: once per spell or ability, however many modes, and not for a copy.",
+    ),
+    en: "faced? a dilemma|faces a dilemma|dilemmas? you've faced",
+  },
+  {
+    id: "assimilate",
+    kind: "action",
+    name: msg("Assimilate"),
+    help: msg(
+      "Put the card onto the battlefield under your control with a +1/+1 counter: it's a Borg artifact creature and loses all other creature types.",
+    ),
+    en: "assimilated?|assimilates",
+  },
+  {
     id: "surveil",
     kind: "action",
     name: msg("Surveil"),
@@ -1290,6 +1317,22 @@ export const GLOSSARY: readonly GlossaryEntry[] = [
     help: msg("Abilities that trigger whenever a land you control enters."),
     en: "landfall",
     fr: "toucheterre",
+  },
+  {
+    id: "strangeNewWorlds",
+    kind: "abilityWord",
+    name: msg("Strange new worlds"),
+    help: msg("Abilities that care about the number of differently named lands you control."),
+    en: "strange new worlds",
+  },
+  {
+    id: "federation",
+    kind: "abilityWord",
+    name: msg("Federation"),
+    help: msg(
+      "Abilities that care about the number of creature types among non-Borg creatures you control (a Borg doesn't count).",
+    ),
+    en: "federation",
   },
   {
     id: "raid",

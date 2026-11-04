@@ -44,6 +44,7 @@ Conventions used below: "rules N" is the value of `RULES_VERSION` (`engine/src/r
 | Marvel's Spider-Man (SPM) | 188 / 188 (2026-10-02; rules 54) |
 | Teenage Mutant Ninja Turtles (TMT) | 188 / 188 (2026-10-02; rules 56) |
 | The Hobbit (HOB) | 188 / 188 (2026-10-02; rules 60). All of Standard playable: 5,161 / 5,161 (5,164 after C19) |
+| Star Trek (TRK) and Stardates (SDS) | 296 / 296 and 16 / 17 (2026-11-04, before the release of 2026-11-13; rules 213 to 215). All of Standard playable: 5,460 / 5,460 |
 | Remediation of the 2026-09-30 audit (PLAN-R, lots F1 to R8) | done (archived 2026-10-01) |
 
 Usual breakdown of an extension: lot A (cards the engine can already do, tokens, lands), lot B (headline mechanics), lots C and following (legends and unique cards) up to 100 %; one commit per lot.
@@ -424,4 +425,29 @@ Rules 95 -> 102 (96: Cryptex; 97 to 102: S2, S3, S4, S6c, S6d-e, S8b); every no-
 ## 20. PLAN-Y: a third 3D arena, the neon city (2026-10-22)
 
 The user asked for a cyberpunk diorama, always moving. The battlefields lie on a rooftop helipad over a megacity at night: facades with lit windows, screens glitching from ad to ad whose light (four real lights) colors the table, neon signs, flying cars, street traffic far below, drones, searchlights, a maglev, rain in a gusting wind with ripples in the deck's puddles and, in High, the city's reflection in them. Built in code with Poly Haven materials (8 MB); the planar reflection moved to `board3d/planar.ts` (the shrine's water uses it). Screenshots were taken on the laptop's RTX 4080 through WSLg for the first time. Plan: `docs/plans/PLAN-Y.md`.
+
+## 21. Star Trek and Stardates (2026-11-04)
+
+The user asked for the Star Trek set once its spoilers were complete on Scryfall, then for its reprint set Stardates.
+The set was imported nine days before its release: Scryfall marks its new cards "not legal" in Standard but "legal" in
+its `future` Standard, which the import reads as legal (`standardLegality`), and the weekly legality check doesn't take
+them for a rotation. No French printing yet: the cards are in English, their ability labels translated.
+
+- **Lots** (one commit each, `docs/extensions/trk.md`): 0 (registry, data, tokens, mechanics), A1 to A7 (by color, then
+  colorless cards and lands), C1 and C2 (unique cards).
+- **Mechanics:** face a dilemma (the modes chosen for a spell or ability, in the turn log and as an action event; the
+  modal activated abilities written one per mode carry `modal`), beam me up (flashback with a creature returned to
+  hand, read from the text), assimilate, strange new worlds (differently named lands, also as a characteristic-defining
+  P/T), federation (the `creatureType` aggregate), "whenever you attack while creatures you control have total power 8
+  or greater", the bare "Station" keyword, the 37 Star Trek creature types.
+- **Engine additions for unique cards:** the destroy replacement (Dr. McCoy, Surly Surgeon), enters tapped and attacking
+  (Kira Nerys), "permanents can't phase in", copies with the copied counters, a card castable from exile, a granted
+  flashback's own costs (Scotty), game-long tallies (spells cast, extra turns begun), activated-ability triggers by an
+  opponent, life gain trigger doubling.
+- **Fixes along the way:** `legalActions` offers a playable land on top of the library (never offered before: Bolas's
+  Citadel); Riddles in the Dark reveals its face-up pile; the token import looks up a script's token with another P/T
+  under a known name; the AI's attack repair keeps home a lone creature that can't attack alone; a reprint set doesn't
+  import the cards the EDH pseudo-set defines; the fuzz allows 8,000 decisions per player in a duel (Troubling Tribbles).
+- **Stardates:** 16 of its 17 new cards (Sen Triplets left: casting spells from an opponent's hand).
+- **Tests:** 113 rules tests in `engine/test/trk.test.ts`, 9 in `sds.test.ts`; smoke tests for both sets.
 

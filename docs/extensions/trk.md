@@ -1,4 +1,4 @@
-# Star Trek (TRK, 296 cards)
+# Star Trek (TRK, 296 cards) ✅ 296 / 296
 
 Mechanics and details of the lots.
 
