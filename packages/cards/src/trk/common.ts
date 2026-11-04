@@ -2,7 +2,17 @@
  * Star Trek (TRK) building blocks: tokens and the set's mechanics. The DSL, the common tokens and the Edge of
  * Eternities pieces (Station, Spacecraft, Planets) come from eoe/common.ts.
  */
-import { type Amount, type Condition, dsl, type ModeDef, msg, type ObjectFilter, type TokenSpec } from "@mtgx/engine";
+import {
+  type Amount,
+  type Condition,
+  dsl,
+  type Effect,
+  type ModeDef,
+  msg,
+  type ObjectFilter,
+  type Ref,
+  type TokenSpec,
+} from "@mtgx/engine";
 import { creature } from "../fdn/common";
 
 export * from "../eoe/common";
@@ -82,8 +92,11 @@ export const OFFICERS_YOU = { types: ["Creature" as const], subtype: "Officer", 
 /** "Planet card" (Final Frontier, Genesis Device, Warp Speed): "a basic land card or Planet card". */
 export const BASIC_OR_PLANET = { anyOf: [{ types: ["Land" as const], basic: true }, { subtype: "Planet" }] };
 
+/** An artifact creature (both types: `types` alone is "one of these types"). */
+export const ARTIFACT_CREATURE: ObjectFilter = { types: ["Artifact"], anyOf: [{ types: ["Creature"] }] };
+
 /** Artifact creatures you control (the Borg). */
-export const ARTIFACT_CREATURES_YOU: ObjectFilter = { types: ["Artifact", "Creature"], controller: "you" };
+export const ARTIFACT_CREATURES_YOU: ObjectFilter = { ...ARTIFACT_CREATURE, controller: "you" };
 
 /**
  * Strange new worlds: the number of differently named lands you control (each land counted once, unless its English
@@ -117,3 +130,15 @@ export const whenYouAttackWithPower8 = (effects: Parameters<typeof triggered>[1]
 
 /** "Choose two —" (700.2): every pair of modes, in printed order (target ids must differ from one mode to the other). */
 export const chooseTwo = (...modes: Parameters<typeof oneOrMore>): ModeDef[] => oneOrMore(...modes).filter((m) => m.chosen === 2);
+
+/**
+ * Assimilate (Star Trek): "put it onto the battlefield under your control with a +1/+1 counter. It's a Borg artifact
+ * creature and loses all other creature types" (it keeps its other types and subtypes, release notes).
+ */
+export const assimilate = (what: Ref): Effect =>
+  dsl.fx.toBattlefield(what, {
+    underYourControl: true,
+    counters: { kind: "+1/+1", n: 1 },
+    addTypes: ["Artifact", "Creature"],
+    setSubtypes: ["Borg"],
+  });

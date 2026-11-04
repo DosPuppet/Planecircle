@@ -542,3 +542,173 @@ describe("Star Trek: blue", () => {
     expect(chars(s, drone).keywords).toContain("cantBeBeamedUp");
   });
 });
+
+describe("Star Trek: black", () => {
+  it("Death Is Irrelevant: assimilates a creature card from a graveyard (a Borg artifact creature with a +1/+1 counter)", () => {
+    let s = scenario({ p1: { battlefield: ["Death Is Irrelevant"] }, p2: { graveyard: ["Llanowar Elves"] } });
+    s = settle(advanceUntil(s, (x) => x.turn.step === "end" && x.stack.length > 0));
+    const elves = idOf(s, "p1", "battlefield", "Llanowar Elves");
+    expect(s.objects[elves]?.controller).toBe("p1");
+    expect(s.objects[elves]?.counters["+1/+1"]).toBe(1);
+    const c = chars(s, elves);
+    expect(c.types).toEqual(expect.arrayContaining(["Artifact", "Creature"]));
+    expect(c.subtypes).toEqual(["Borg"]);
+    // Artifact creatures you control have indestructible.
+    expect(c.keywords).toContain("indestructible");
+  });
+
+  it("The Destruction of Praxis: -X/-X for differently named lands; two Klingon Warriors at six", () => {
+    const run = (names: string[]) => {
+      let s = scenario({
+        p1: { battlefield: [...lands("Swamp", 5), ...names], hand: ["The Destruction of Praxis"] },
+        p2: { battlefield: ["Fire Elemental"] },
+      });
+      s = settle(cast(s, "p1", "The Destruction of Praxis"));
+      return {
+        elemental: idsOf(s, "p2", "battlefield", "Fire Elemental").length,
+        klingons: s.battlefield.filter((id) => nameOf(s, id) === "Klingon Warrior").length,
+      };
+    };
+    // Swamp, Plains, Island: -3/-3, the 5/4 survives.
+    expect(run(["Plains", "Island"])).toEqual({ elemental: 1, klingons: 0 });
+    // Six names: dead, and two Klingon Warriors (2/1: they die too? created after the -X/-X, they stay).
+    expect(run(["Plains", "Island", "Mountain", "Forest", "Wastes"])).toEqual({ elemental: 0, klingons: 2 });
+  });
+
+  it("Elim Garak: a dilemma drains 2; Gabriel Lorca returns from the graveyard for {B}", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Swamp", 4), "Elim Garak, Simple Tailor"],
+        hand: ["Test of Loyalty"],
+        graveyard: ["Gabriel Lorca, Mirror Menace", "Llanowar Elves"],
+        library: lands("Swamp", 3),
+      },
+    });
+    const elves = idOf(s, "p1", "graveyard", "Llanowar Elves");
+    s = settle(
+      act(s, "p1", { type: "cast", card: idOf(s, "p1", "hand", "Test of Loyalty"), mode: 1, targets: { g: [elves] } }),
+      (req) => (req.intent === "may" ? [1] : undefined),
+    );
+    expect(s.players.p1?.life).toBe(22);
+    expect(s.players.p2?.life).toBe(18);
+    expect(namesIn(s, s.players.p1?.hand).sort()).toEqual(["Gabriel Lorca, Mirror Menace", "Llanowar Elves"]);
+  });
+
+  it("Georgiou: doesn't lose at 0 life; at 0 or less after the end step, ten Officers", () => {
+    let s = scenario({ p1: { life: 2, battlefield: ["Georgiou, Terran Emperor"], library: lands("Swamp", 3) } });
+    s = settle(advanceUntil(s, (x) => x.turn.step === "end" && x.stack.length > 0));
+    expect(s.over).toBeFalsy();
+    expect(s.players.p1?.life).toBe(-1);
+    expect(officers(s)).toHaveLength(10);
+  });
+
+  it("Gul Dukat: each opponent loses again the life lost this turn, you gain it", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Mountain", 1), "Gul Dukat, Colonial Prefect"], hand: ["Burst Lightning"] },
+    });
+    s = settle(cast(s, "p1", "Burst Lightning", { targets: { t: ["p2"] } }));
+    s = settle(advanceUntil(s, (x) => x.turn.step === "end" && x.stack.length > 0));
+    expect(s.players.p2?.life).toBe(16);
+    expect(s.players.p1?.life).toBe(22);
+  });
+
+  it("Blastoneuron: a hasty token copy of a creature card, sacrificed at the end step; cards leaving the graveyard drain 1", () => {
+    let s = scenario({ p1: { battlefield: lands("Swamp", 4), hand: ["Blastoneuron"], graveyard: ["Llanowar Elves"] } });
+    s = settle(cast(s, "p1", "Blastoneuron"));
+    const token = s.battlefield.find((id) => nameOf(s, id) === "Llanowar Elves" && s.objects[id]?.isToken) as string;
+    expect(chars(s, token).keywords).toContain("haste");
+    expect(s.players.p2?.life).toBe(19);
+    expect(s.players.p1?.life).toBe(21);
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p2"));
+    expect(s.battlefield.some((id) => nameOf(s, id) === "Llanowar Elves")).toBe(false);
+  });
+
+  it("Eject the Warp Core: -2/-2, or -6/-6 by sacrificing an artifact or creature", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Swamp", 2), "Tenacious Drone"], hand: ["Eject the Warp Core"] },
+      p2: { battlefield: ["Fire Elemental"] },
+    });
+    const fire = idOf(s, "p2", "battlefield", "Fire Elemental");
+    s = settle(
+      cast(s, "p1", "Eject the Warp Core", {
+        kicked: true,
+        sacrifice: [idOf(s, "p1", "battlefield", "Tenacious Drone")],
+        targets: { t: [fire] },
+      }),
+    );
+    expect(idsOf(s, "p2", "graveyard", "Fire Elemental")).toHaveLength(1);
+    // The Drone's death: a Borg.
+    expect(borgs(s)).toHaveLength(1);
+  });
+
+  it("Collective Drone and Grand Nagus Zek: power from artifact creatures, +1/+1 per Treasure", () => {
+    let s = scenario({ p1: { battlefield: ["Collective Drone", "Tenacious Drone", "Grand Nagus Zek"] } });
+    expect(chars(s, idOf(s, "p1", "battlefield", "Collective Drone")).power).toBe(2);
+    const zek = idOf(s, "p1", "battlefield", "Grand Nagus Zek");
+    expect(chars(s, zek).power).toBe(1);
+    s = settle(act(s, "p1", { type: "pass" }));
+    const t = scenario({
+      p1: {
+        battlefield: [...lands("Mountain", 2), "Grand Nagus Zek", "Llanowar Elves", "Bear Cub"],
+        hand: ["Burst Lightning", "Shock"],
+      },
+    });
+    let u = settle(cast(t, "p1", "Burst Lightning", { targets: { t: [idOf(t, "p1", "battlefield", "Llanowar Elves")] } }));
+    expect(chars(u, idOf(u, "p1", "battlefield", "Grand Nagus Zek")).power).toBe(2);
+    u = settle(cast(u, "p1", "Shock", { targets: { t: [idOf(u, "p1", "battlefield", "Bear Cub")] } }));
+    // Once each turn: still a single Treasure.
+    expect(u.battlefield.filter((id) => nameOf(u, id) === "Treasure")).toHaveLength(1);
+  });
+
+  it("Assault Drone: only artifact creatures get +1/+0 (not the other creatures)", () => {
+    const s = scenario({ p1: { battlefield: ["Assault Drone", "Tenacious Drone", "Bear Cub"] } });
+    expect(chars(s, idOf(s, "p1", "battlefield", "Tenacious Drone")).power).toBe(3);
+    expect(chars(s, idOf(s, "p1", "battlefield", "Bear Cub")).power).toBe(2);
+  });
+
+  it("Overflow Submatrix and Storied Veteran: from the graveyard with a finality counter", () => {
+    const s = scenario({
+      p1: {
+        battlefield: [...lands("Swamp", 6), "Overflow Submatrix"],
+        graveyard: ["Tenacious Drone", "Assault Drone", "Storied Veteran"],
+      },
+    });
+    const drone = idOf(s, "p1", "graveyard", "Tenacious Drone");
+    expect(castable(s, "p1", drone)).toBe(true);
+    let t = settle(act(s, "p1", { type: "cast", card: drone }));
+    const cast1 = idOf(t, "p1", "battlefield", "Tenacious Drone");
+    expect(t.objects[cast1]?.counters.finality).toBe(1);
+    // Once each turn.
+    expect(castable(t, "p1", idOf(t, "p1", "graveyard", "Assault Drone"))).toBe(false);
+    const vet = idOf(t, "p1", "graveyard", "Storied Veteran");
+    t = settle(act(t, "p1", { type: "cast", card: vet }));
+    expect(t.objects[idOf(t, "p1", "battlefield", "Storied Veteran")]?.counters.finality).toBe(1);
+  });
+
+  it("Salt Vampire: the opponent exiles the chosen nonland card, then draws", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Swamp", 2), hand: ["Salt Vampire"] },
+      p2: { hand: ["Bear Cub", "Forest"], library: lands("Forest", 2) },
+    });
+    s = settle(cast(s, "p1", "Salt Vampire"), (req, _p, cur) => pickNamed(cur, req, "Bear Cub"));
+    expect(s.exile.some((id) => nameOf(s, id) === "Bear Cub")).toBe(true);
+    expect(namesIn(s, s.players.p2?.hand).sort()).toEqual(["Forest", "Forest"]);
+  });
+
+  it("Tell Me What You See: an opponent who refuses loses 4 life", () => {
+    let s = scenario({ p1: { battlefield: lands("Swamp", 2), hand: ["Tell Me What You See"], library: lands("Swamp", 3) } });
+    s = settle(cast(s, "p1", "Tell Me What You See"), (req, p) => (req.intent === "may" && p === "p2" ? [0] : undefined));
+    expect(s.players.p2?.life).toBe(16);
+    expect(s.players.p1?.hand).toHaveLength(0);
+  });
+
+  it("De-evolve: -4/-0, can't block, a Salamander", () => {
+    let s = scenario({ p1: { battlefield: lands("Swamp", 2), hand: ["De-evolve"] }, p2: { battlefield: ["Fire Elemental"] } });
+    const fire = idOf(s, "p2", "battlefield", "Fire Elemental");
+    s = settle(cast(s, "p1", "De-evolve", { targets: { enchant: [fire] } }));
+    const c = chars(s, fire);
+    expect(c.power).toBe(1);
+    expect(c.subtypes).toEqual(["Salamander"]);
+    expect(c.keywords).toContain("cantBlock");
+  });
+});

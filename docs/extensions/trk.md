@@ -97,3 +97,23 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
   copies), H.M.S. Bounty ("if you haven't begun an extra turn this game"), Scotty, Miracle Worker (granted beam me up),
   Vulcan Mind-Meld (cards exiled face down by each player, playable by whoever exiled them).
 - **Tests:** 15 rules tests ("Star Trek: blue").
+
+## Sublot A3: black cards ✅ (127 / 296)
+
+- **Cards (44):** Armus, Skin of Evil, Assault Drone, Automated Warfare System, Bat'leth, Battle-Scarred Survivalist,
+  Blastoneuron, Cha'DIch Investigator, Collation Trimatrix, Collective Drone, Commander Raffi Musiker, D'Ghor
+  Bloodletter, Death Is Irrelevant, The Destruction of Praxis, De-evolve, Eject the Warp Core, Elim Garak, Simple Tailor,
+  Fugitive Listener, Gabriel Lorca, Mirror Menace, General Chang, Cold Warrior, Georgiou, Terran Emperor, A Good Day to
+  Die, Grand Nagus Zek, Gul Dukat, Colonial Prefect, He's Dead, Jim, Hive Mind Coprocessor, Impossible Choice, In the Pale
+  Moonlight, Obsidian Order Operative, Organic Avulsion Unit, Overflow Submatrix, Pattern Buffer Preservation, Relentless
+  Drednok, Resistance Is Futile, Rogue Artificial Intelligence, Salt Vampire, Sela, Tal Shiar Paradox, Storied Veteran,
+  Stray from History, Tal Shiar Operative, Tell Me What You See, Tenacious Drone, Test of Loyalty, U.S.S. Reliant, From
+  Hell's Heart, Vengeance Mission.
+- **Assimilate** (`assimilate`, `trk/common.ts`): the card enters under your control with a +1/+1 counter, an artifact
+  creature whose creature types are replaced by Borg (`MoveSpec.setSubtypes`: its other subtypes stay).
+- **Fix:** "artifact creatures you control" is `ARTIFACT_CREATURE` (`types: ["Artifact"]` and `anyOf` Creature):
+  `types` alone means one of the types, and the white Borg cards of lot A1 (Antagonist Incorporator, Command
+  Subadjunct, Primary Unimatrix Adjunct) also affected the other creatures.
+- **Left for later:** Kai Winn, Faithless Leader (an opponent activating an ability of a source with the chosen name),
+  Khan, Vengeful Heart ("you may cast this card from exile").
+- **Tests:** 13 rules tests ("Star Trek: black").
