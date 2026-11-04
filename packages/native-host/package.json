@@ -14,5 +14,8 @@
     "@mtgx/engine": "^0.1.0",
     "@mtgx/server": "^0.1.0",
     "ws": "^8.21.3"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
   }
 }

@@ -14,7 +14,10 @@ import { OnlineHost } from "./online";
 import { HOST_PROTOCOL, type HostIn, type HostOut } from "./protocol";
 
 declare const MTGX_BUILD: string | undefined;
+declare const MTGX_DTO_HASH: string | undefined;
 const build = typeof MTGX_BUILD === "string" ? MTGX_BUILD : "dev";
+/** Hash of the C# protocol types (set by `tools/build-native-host.ts`; "dev" under tsx). */
+const dto = typeof MTGX_DTO_HASH === "string" ? MTGX_DTO_HASH : "dev";
 
 // stdout carries the protocol only: anything printed goes to stderr (the client keeps it in its log).
 console.log = console.error;
@@ -65,7 +68,7 @@ async function handle(m: HostIn): Promise<void> {
   }
 }
 
-send({ type: "ready", host: HOST_PROTOCOL, protocol: PROTOCOL_VERSION, rules: RULES_VERSION, build });
+send({ type: "ready", host: HOST_PROTOCOL, protocol: PROTOCOL_VERSION, rules: RULES_VERSION, build, dto });
 
 const lines = createInterface({ input: process.stdin, crlfDelay: Number.POSITIVE_INFINITY });
 lines.on("line", (line) => {

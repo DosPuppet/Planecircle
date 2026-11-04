@@ -42,8 +42,11 @@ export type HostIn =
 export type OnlineState = "connecting" | "open" | "closed" | "failed";
 
 export type HostOut =
-  /** First message: the versions the host was built with. */
-  | { type: "ready"; host: number; protocol: number; rules: number; build: string }
+  /**
+   * First message: the versions the host was built with. `dto`: hash of the C# types generated from this protocol
+   * (dtogen, `ProtocolInfo.Hash` in the client): different, the host and the client were built from different commits.
+   */
+  | { type: "ready"; host: number; protocol: number; rules: number; build: string; dto: string }
   /** A message of the local game (the worker's). */
   | { type: "local"; gen: number; message: FromWorker }
   /** A message of the server, unchanged. */

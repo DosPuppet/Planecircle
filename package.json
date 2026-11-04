@@ -33,6 +33,7 @@
     "server": "tsx packages/server/src/main.ts",
     "build:server": "tsx tools/build-server.ts",
     "build:native-host": "tsx tools/build-native-host.ts",
+    "native-dtogen": "tsx tools/native-dtogen.ts",
     "online-smoke": "tsx tools/online-smoke.ts",
     "tutorial-smoke": "tsx tools/tutorial-smoke.ts",
     "ai-smoke": "tsx tools/ai-smoke.ts",
