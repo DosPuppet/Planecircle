@@ -329,10 +329,50 @@ class Generator {
     return this.unionNames.has(cs);
   }
 
+  /** Interfaces of the extended TS interfaces (`ObjectView extends CardFace` → `ICardFace`), by the base's C# name. */
+  private readonly interfaces = new Map<string, string>();
+
+  /**
+   * The C# interface of a TS interface that another one extends: its members, read-only. The base record and every
+   * record extending it implement it (`ICardFace`: a card face, an object, a stack item).
+   */
+  private interfaceOf(base: ts.Type): string | null {
+    const { cs } = this.csOf(base, "Base");
+    if (!/^\w+$/.test(cs) || this.unionNames.has(cs)) return null;
+    const name = `I${cs}`;
+    if (this.interfaces.has(cs)) return name;
+    this.interfaces.set(cs, name);
+    const props = this.checker.getPropertiesOfType(base).map((p) => {
+      const mapped = this.csOf(this.checker.getTypeOfSymbol(p), `${cs}${pascal(p.name)}`);
+      const nullable = (p.flags & ts.SymbolFlags.Optional) !== 0 || mapped.nullable;
+      let prop = pascal(p.name);
+      if (prop === cs) prop = `${prop}Value`;
+      return `    ${mapped.cs}${nullable ? "?" : ""} ${prop} { get; }`;
+    });
+    const doc = `/// <summary>The members of <see cref="${cs}"/>, shared by the types that extend it.</summary>\n`;
+    this.blocks.set(name, `${doc}public interface ${name}\n{\n${props.join("\n")}\n}`);
+    return name;
+  }
+
   private emitRecord(name: string, t: ts.Type, skip: string | null, indent: string): string {
     const doc = docOf(this.checker, t.aliasSymbol ?? t.symbol, indent);
     const props = this.properties(name, t, new Set(skip ? [skip] : []), `${indent}    `, name);
-    return `${doc}${indent}public sealed record ${name}\n${indent}{\n${props.join("\n\n")}\n${indent}}`;
+    const decl = t.symbol?.declarations?.find(ts.isInterfaceDeclaration);
+    const bases = (decl?.heritageClauses ?? [])
+      .flatMap((h) => h.types)
+      .map((e) => this.interfaceOf(this.checker.getTypeAtLocation(e)))
+      .filter((x): x is string => x !== null);
+    const implemented = bases.length ? ` : ${bases.join(", ")}` : "";
+    return `${doc}${indent}public sealed record ${name}${implemented}\n${indent}{\n${props.join("\n\n")}\n${indent}}`;
+  }
+
+  /** The base records implement their own interface (once every record is emitted). */
+  private implementBases(): void {
+    for (const [cs, iface] of this.interfaces) {
+      const block = this.blocks.get(cs);
+      if (block?.includes(`public sealed record ${cs}\n`))
+        this.blocks.set(cs, block.replace(`public sealed record ${cs}\n`, `public sealed record ${cs} : ${iface}\n`));
+    }
   }
 
   private emitUnion(name: string, disc: string, members: readonly ts.Type[], tags: string[], whole: ts.Type): void {
@@ -410,8 +450,12 @@ ${cases.join("\n")}
     this.blocks.set(name, code);
   }
 
+  /**
+   * The values of the named string unions, nested in one class (`Values.Step.Main1`): their names (Color, Lang, Step…)
+   * would otherwise clash with the client's own types.
+   */
   constants(): string[] {
-    return [...this.literalAliases.entries()]
+    const classes = [...this.literalAliases.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([alias, values]) => {
         const seen = new Set<string>();
@@ -419,14 +463,17 @@ ${cases.join("\n")}
           let n = pascal(v);
           for (let i = 2; seen.has(n); i++) n = `${pascal(v)}${i}`;
           seen.add(n);
-          return `    public const string ${n} = ${JSON.stringify(v)};`;
+          return `        public const string ${n} = ${JSON.stringify(v)};`;
         });
-        const name = this.used.has(alias) ? `${alias}Values` : alias;
-        return `/// <summary>Values of the TypeScript union <c>${alias}</c>.</summary>\npublic static class ${name}\n{\n${consts.join("\n")}\n}`;
+        return `    /// <summary>Values of the TypeScript union <c>${alias}</c>.</summary>\n    public static class ${alias}\n    {\n${consts.join("\n")}\n    }`;
       });
+    return [
+      `/// <summary>The values of the protocol's string unions.</summary>\npublic static class Values\n{\n${classes.join("\n\n")}\n}`,
+    ];
   }
 
   output(): string[] {
+    this.implementBases();
     return [...this.blocks.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([, code]) => code);
   }
 
