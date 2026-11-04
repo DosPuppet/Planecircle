@@ -154,3 +154,19 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Left for later:** First Contact ("if this spell is the first spell you've cast this game"), Sylvia Tilly, Joy of
   Discovery ("you may pay {1} and exile a card from your graveyard").
 - **Tests:** 12 rules tests ("Star Trek: green").
+
+## Sublot A6: multicolored cards ✅ (236 / 296)
+
+- **Cards (28):** Borg Cube, Cleveland Booker, Empath, Constable Odo, Dal R'El, Augment Orphan, Daniels, Temporal Agent,
+  The Doctor, EMH, The Duras Sisters, D'Vana Tendi, Optimistic Ensign, Gowron, Eager for Battle, Gray and Adira, Forever
+  Joined, Hemmer, Fixing What Is Broken, Hit It!, The Inner Light, Kirk, Commanding Officer, Live Long and Prosper,
+  Locutus, the One Who Speaks, Lore, Positronic Provocateur, L'Rell, Fierce Visionary, Mirror Universe Intrusion, Phlox,
+  Unorthodox Doctor, Sarek, Federation Ambassador, Seven of Nine, Spock, Always Your Friend, The Traveler, Vash,
+  Freelance Archaeologist, Worf, Honor-Bound Warrior, Year of Hell, Zero, Incorporeal Sensate.
+- **Borg Cube:** affinity for artifact creatures (`costReduction`), the creature it exiles is linked to it and
+  assimilated the next time it enters or attacks.
+- **Left for later:** All Good Things... (chapter IV: "if all cards exiled with this Saga share a card type"), The City
+  on the Edge of Forever ("permanents can't phase in"), Dathon, His Heart Open ("choose a counter, put another of that
+  kind"), Kira Nerys, Firebrand (creatures entering tapped and attacking while you attack), Nog, Ambitious Cadet (a
+  creature that changes its types and gains abilities).
+- **Tests:** 10 rules tests ("Star Trek: multicolored").

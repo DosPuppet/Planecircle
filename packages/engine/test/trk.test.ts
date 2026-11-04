@@ -1007,3 +1007,123 @@ describe("Star Trek: green", () => {
     expect(s.objects[idOf(s, "p1", "battlefield", "Bear Cub")]?.counters["+1/+1"]).toBe(2);
   });
 });
+
+describe("Star Trek: multicolored", () => {
+  it("Borg Cube: exiles a creature as nothing is exiled with it, then assimilates it when it attacks", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Plains", 4), ...lands("Swamp", 3)], hand: ["Borg Cube"] },
+      p2: { battlefield: ["Serra Angel"] },
+    });
+    const angel = idOf(s, "p2", "battlefield", "Serra Angel");
+    s = settle(cast(s, "p1", "Borg Cube"), (req) => (req.type === "pick" && req.options.includes(angel) ? [angel] : undefined));
+    const exiled = s.exile.find((id) => nameOf(s, id) === "Serra Angel") as string;
+    expect(exiled).toBeDefined();
+    const cube = idOf(s, "p1", "battlefield", "Borg Cube");
+    expect(s.objects[cube]?.linked).toContain(exiled);
+  });
+
+  it("Live Long and Prosper: double your life, draw as many cards as in your hand", () => {
+    let s = scenario({
+      p1: {
+        life: 15,
+        battlefield: [...lands("Plains", 4), ...lands("Island", 3)],
+        hand: ["Live Long and Prosper", "Opt", "Opt"],
+        library: lands("Island", 5),
+      },
+    });
+    s = settle(cast(s, "p1", "Live Long and Prosper"));
+    expect(s.players.p1?.life).toBe(30);
+    expect(s.players.p1?.hand).toHaveLength(4);
+  });
+
+  it("Worf, Honor-Bound Warrior: total power 8 or greater doubles his power", () => {
+    let s = scenario({
+      p1: { battlefield: [{ name: "Worf, Honor-Bound Warrior", counters: { "+1/+1": 2 } }, "Serra Angel", "Bear Cub"] },
+    });
+    const worf = idOf(s, "p1", "battlefield", "Worf, Honor-Bound Warrior");
+    s = settleNoBlocks(attack(s, [worf]));
+    expect(chars(s, worf).power).toBe(6);
+  });
+
+  it("Sarek: a card for every five creature types among non-Borg creatures", () => {
+    let s = scenario({
+      active: "p2",
+      p1: {
+        battlefield: ["Sarek, Federation Ambassador", "Sulu, Space Swashbuckler", "Hologram Janeway", "Bear Cub"],
+        library: lands("Island", 3),
+      },
+    });
+    // Vulcan, Advisor, Human, Pilot, Illusion, Officer, Bear: seven types, one card.
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.step === "beginCombat" && x.stack.length > 0));
+    expect(s.players.p1?.hand).toHaveLength(2);
+  });
+
+  it("Zero: an exiled nonland card its owner may play for {2} more", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Plains", 3), hand: ["Zero, Incorporeal Sensate"] },
+      p2: { battlefield: lands("Forest", 4), hand: ["Bear Cub"] },
+    });
+    s = settle(cast(s, "p1", "Zero, Incorporeal Sensate"), (req, _p, cur) => pickNamed(cur, req, "Bear Cub"));
+    const cub = s.exile.find((id) => nameOf(s, id) === "Bear Cub") as string;
+    expect(cub).toBeDefined();
+    const t = advanceUntil(s, (x) => x.turn.active === "p2" && x.turn.step === "main1");
+    // {1}{G} + {2}: four Forests.
+    expect(castable(t, "p2", cub)).toBe(true);
+  });
+
+  it("Year of Hell: each player draws, 2 damage to each player", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 2), "Mountain"], hand: ["Year of Hell"], library: lands("Island", 3) },
+      p2: { library: lands("Forest", 3) },
+    });
+    s = settle(cast(s, "p1", "Year of Hell"));
+    expect(s.players.p1?.life).toBe(18);
+    expect(s.players.p2?.life).toBe(18);
+    expect(s.players.p2?.hand).toHaveLength(1);
+  });
+
+  it("Gowron: sacrificing a Klingon gives trample, a card and 1 life lost", () => {
+    let s = scenario({ p1: { battlefield: ["Gowron, Eager for Battle", "Cha'DIch Investigator"], library: lands("Swamp", 3) } });
+    const gowron = idOf(s, "p1", "battlefield", "Gowron, Eager for Battle");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === gowron);
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = settle(
+      act(s, "p1", {
+        type: "activate",
+        source: gowron,
+        ability: a.ability,
+        sacrifice: [idOf(s, "p1", "battlefield", "Cha'DIch Investigator")],
+      }),
+    );
+    expect(chars(s, gowron).keywords).toContain("trample");
+    expect(s.players.p1?.hand).toHaveLength(1);
+    expect(s.players.p1?.life).toBe(19);
+    // Another creature died: +1/+1 counter.
+    expect(s.objects[gowron]?.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Mirror Universe Intrusion: kicked, a token copy with menace of each opposing creature", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 4), ...lands("Swamp", 5)], hand: ["Mirror Universe Intrusion"] },
+      p2: { battlefield: ["Bear Cub", "Serra Angel"] },
+    });
+    s = settle(cast(s, "p1", "Mirror Universe Intrusion", { kicked: true, mode: 1, targets: { p: ["p2"] } }));
+    const tokens = s.battlefield.filter((id) => s.objects[id]?.isToken && s.objects[id]?.controller === "p1");
+    expect(namesIn(s, tokens).sort()).toEqual(["Bear Cub", "Serra Angel"]);
+    for (const id of tokens) expect(chars(s, id).keywords).toContain("menace");
+  });
+
+  it("The Traveler: power equal to the differently named lands", () => {
+    const s = scenario({ p1: { battlefield: ["The Traveler", "Forest", "Island", "Island"] } });
+    expect(chars(s, idOf(s, "p1", "battlefield", "The Traveler")).power).toBe(2);
+  });
+
+  it("Seven of Nine: a card whenever you face a dilemma", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 2), "Seven of Nine"], hand: ["Test of Priorities"], library: lands("Island", 5) },
+    });
+    s = settle(act(s, "p1", { type: "cast", card: idOf(s, "p1", "hand", "Test of Priorities"), mode: 0 }));
+    // Surveil 2 then draw, and the dilemma's card.
+    expect(s.players.p1?.hand).toHaveLength(2);
+  });
+});
