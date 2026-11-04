@@ -17,6 +17,8 @@ export const COUNTER_LABELS: Readonly<Record<string, string>> = {
   time: msg("Time"),
   plan: msg("Plan"),
   quest: msg("Quest"),
+  promotion: msg("Promotion"),
+  peace: msg("Peace"),
   flying: msg("Flying"),
   firstStrike: msg("First strike"),
   doubleStrike: msg("Double strike"),

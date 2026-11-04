@@ -117,3 +117,21 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Left for later:** Kai Winn, Faithless Leader (an opponent activating an ability of a source with the chosen name),
   Khan, Vengeful Heart ("you may cast this card from exile").
 - **Tests:** 13 rules tests ("Star Trek: black").
+
+## Sublot A4: red cards ✅ (168 / 296)
+
+- **Cards (41):** Academy Instructor, Beckett Mariner, Impetuous Ensign, Boarding Action, Cantankerous Captain, Captain
+  James T. Kirk, Captain Michael Burnham, Captain's Tutelage, D-7 Battle Cruiser, Dahar Master, Dominion Infiltration,
+  Encounter the Unknown, Erica Ortegas, Plucky Pilot, Exploratory Mission, Genesis Effect, Infinite Diversity,
+  Khaaaaaaaaaaaannn!, Khan, Despot by Design, La'An Noonien-Singh, Security, Munitions Enthusiast, The Naked Time,
+  Pah-Wraith, Perils of the Past, Planetary Bombardment, Planetary Patrol, Plasma Cascade, Quark, Humble Proprietor,
+  Ravenous Cosmozoan, Reckless Impulse, Red Alert!, Sarcophagus, Ship of the Dead, Savvy Profiteer, Silicate Surveyor,
+  Starfleet Security, Tal Shiar Analyst, Targ Wrangler, Tasha Yar, Out of Time, Test of Identity, Transporter
+  Malfunction, Will Riker, First in the Field, Worf, Intelligence Contractor, The Wrath of Khan.
+- **Forms:** Captain James T. Kirk's "choose one; with no cards in hand, one or more" (the combinations of `oneOrMore`
+  allowed by `cond.handAtMost`); The Naked Time II (an emblem for the turn); Infinite Diversity (`fx.repeat` of
+  `castCopiesFree`, X copies); counters "promotion" and "peace" named (`counterLabels.ts`).
+- **Approximation:** The Wrath of Khan's chapter I takes control as it resolves (`docs/approximations.md`).
+- **Left for later:** Brazen Bluff (an opponent may exile their spell), Lwaxana Troi (another creature's triggers twice
+  while she stays tapped), Q, Stacking the Deck (a card in exile gains an ability that copies it).
+- **Tests:** 12 rules tests ("Star Trek: red").

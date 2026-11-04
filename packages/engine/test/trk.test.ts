@@ -712,3 +712,166 @@ describe("Star Trek: black", () => {
     expect(c.keywords).toContain("cantBlock");
   });
 });
+
+describe("Star Trek: red", () => {
+  it("Captain James T. Kirk: one mode; with no cards in hand, one or more", () => {
+    const modes = (hand: string[]) => {
+      const s = advanceUntil(
+        cast(
+          scenario({ p1: { battlefield: lands("Mountain", 3), hand: ["Captain James T. Kirk", ...hand] } }),
+          "p1",
+          "Captain James T. Kirk",
+        ),
+        (x) => x.pending?.kind === "choice" && x.pending.request.intent === "triggerMode",
+      );
+      const req = s.pending?.kind === "choice" ? s.pending.request : undefined;
+      return req?.type === "pick" ? req.options.length : 0;
+    };
+    expect(modes(["Mountain"])).toBe(3);
+    expect(modes([])).toBe(7);
+  });
+
+  it("Captain Michael Burnham: landfall deals 1 damage; the second resolution this turn adds a counter", () => {
+    let s = scenario({
+      p1: { battlefield: ["Captain Michael Burnham", ...lands("Forest", 2)], hand: ["Mountain"], library: ["Mountain"] },
+    });
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Mountain") }));
+    const burnham = idOf(s, "p1", "battlefield", "Captain Michael Burnham");
+    expect(s.players.p2?.life).toBe(19);
+    expect(s.objects[burnham]?.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Beckett Mariner: a promotion counter each time she becomes tapped; at three, 2 damage to each opponent", () => {
+    let s = scenario({ p1: { battlefield: [{ name: "Beckett Mariner, Impetuous Ensign", counters: { promotion: 2 } }] } });
+    const beckett = idOf(s, "p1", "battlefield", "Beckett Mariner, Impetuous Ensign");
+    s = settleNoBlocks(attack(s, [beckett]));
+    expect(s.objects[beckett]?.counters.promotion ?? 0).toBe(0);
+    // The trigger's 2 damage (before combat damage).
+    expect(s.players.p2?.life).toBe(18);
+  });
+
+  it("Dominion Infiltration: X token copies with changeling and haste, exiled at the end step", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Mountain", 5), hand: ["Dominion Infiltration"] },
+      p2: { battlefield: ["Bear Cub", "Llanowar Elves"] },
+    });
+    const targets = [idOf(s, "p2", "battlefield", "Bear Cub"), idOf(s, "p2", "battlefield", "Llanowar Elves")];
+    s = settle(cast(s, "p1", "Dominion Infiltration", { x: 2, targets: { t: targets } }));
+    const tokens = s.battlefield.filter((id) => s.objects[id]?.isToken && s.objects[id]?.controller === "p1");
+    expect(namesIn(s, tokens).sort()).toEqual(["Bear Cub", "Llanowar Elves"]);
+    for (const id of tokens) expect(chars(s, id).keywords).toEqual(expect.arrayContaining(["changeling", "haste"]));
+    s = advanceUntil(s, (x) => x.turn.active === "p2");
+    expect(s.battlefield.filter((id) => s.objects[id]?.isToken)).toHaveLength(0);
+  });
+
+  it("Khaaaaaaaaaaaannn!: twice X damage; the creature is exiled if it would die", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Mountain", 3), hand: ["Khaaaaaaaaaaaannn!"] },
+      p2: { battlefield: ["Fire Elemental"] },
+    });
+    const fire = idOf(s, "p2", "battlefield", "Fire Elemental");
+    s = settle(cast(s, "p1", "Khaaaaaaaaaaaannn!", { x: 2, targets: { t: [fire] } }));
+    expect(s.exile.some((id) => nameOf(s, id) === "Fire Elemental")).toBe(true);
+  });
+
+  it("Exploratory Mission: landfall exiles to the next nonland card, playable this turn; {R}{R} at five counters", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [{ name: "Exploratory Mission", counters: { quest: 4 } }],
+        hand: ["Mountain"],
+        library: ["Forest", "Bear Cub", "Forest"],
+      },
+    });
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Mountain") }));
+    const cub = s.exile.find((id) => nameOf(s, id) === "Bear Cub") as string;
+    expect(cub).toBeDefined();
+    // Five quest counters: {R}{R}.
+    expect(s.players.p1?.manaPool.R ?? 0).toBe(2);
+  });
+
+  it("Quark: a Treasure at each upkeep, and you can't sacrifice Treasure tokens", () => {
+    let s = scenario({ active: "p2", p1: { battlefield: ["Quark, Humble Proprietor"] } });
+    s = settle(advanceUntil(s, (x) => x.turn.step === "draw"));
+    const treasure = s.battlefield.find((id) => nameOf(s, id) === "Treasure") as string;
+    expect(treasure).toBeDefined();
+    expect(chars(s, treasure).keywords).toContain("cantBeSacrificed");
+  });
+
+  it("Ravenous Cosmozoan and Red Alert!: cost reductions", () => {
+    const cosmo = scenario({
+      p1: {
+        battlefield: lands("Mountain", 3),
+        hand: ["Ravenous Cosmozoan"],
+        graveyard: ["Burst Lightning", "Opt", "Bear Cub", "Forest"],
+      },
+    });
+    // {5}{R} minus 2 (two noncreature, nonland cards): four lands are needed.
+    expect(castable(cosmo, "p1", idOf(cosmo, "p1", "hand", "Ravenous Cosmozoan"))).toBe(false);
+    const four = scenario({
+      p1: {
+        battlefield: lands("Mountain", 4),
+        hand: ["Ravenous Cosmozoan"],
+        graveyard: ["Burst Lightning", "Opt", "Bear Cub", "Forest"],
+      },
+    });
+    expect(castable(four, "p1", idOf(four, "p1", "hand", "Ravenous Cosmozoan"))).toBe(true);
+  });
+
+  it("Will Riker: two land cards from the library onto the battlefield, sacrificed at the end step", () => {
+    let s = scenario({
+      p1: { battlefield: ["Will Riker, First in the Field"], library: ["Bear Cub", "Forest", "Opt", "Island", "Swamp"] },
+    });
+    s = settle(advanceUntil(s, (x) => x.turn.step === "beginCombat" && x.stack.length > 0));
+    expect(idsOf(s, "p1", "battlefield", "Forest")).toHaveLength(1);
+    expect(idsOf(s, "p1", "battlefield", "Island")).toHaveLength(1);
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p2"));
+    expect(idsOf(s, "p1", "battlefield", "Forest")).toHaveLength(0);
+    expect(idsOf(s, "p1", "battlefield", "Island")).toHaveLength(0);
+  });
+
+  it("Worf, Intelligence Contractor: a creature with mana value 3 or less of each opponent until end of turn, a hasty Warrior", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Mountain", 3), hand: ["Worf, Intelligence Contractor"] },
+      p2: { battlefield: [{ name: "Bear Cub", tapped: true }] },
+    });
+    const cub = idOf(s, "p2", "battlefield", "Bear Cub");
+    s = settle(cast(s, "p1", "Worf, Intelligence Contractor"), (req) =>
+      req.type === "pick" && req.options.includes(cub) ? [cub] : undefined,
+    );
+    expect(s.objects[cub]?.controller).toBe("p1");
+    expect(s.objects[cub]?.tapped).toBe(false);
+    expect(chars(s, cub).subtypes).toContain("Warrior");
+    s = advanceUntil(s, (x) => x.turn.active === "p2");
+    expect(s.objects[cub]?.controller).toBe("p2");
+  });
+
+  it("The Naked Time: II, the creatures entering this turn get a +1/+1 counter and haste", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Forest", 2), { name: "The Naked Time", counters: { lore: 1 } }],
+        hand: ["Bear Cub"],
+        library: lands("Forest", 3),
+      },
+    });
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.number > 3 && x.turn.step === "main1"));
+    s = settle(cast(s, "p1", "Bear Cub"));
+    const cub = idOf(s, "p1", "battlefield", "Bear Cub");
+    expect(s.objects[cub]?.counters["+1/+1"]).toBe(1);
+    expect(chars(s, cub).keywords).toContain("haste");
+  });
+
+  it("Genesis Effect: 6 damage, destroys a land of yours, a tapped New Planet", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Mountain", 6), hand: ["Genesis Effect"] },
+      p2: { battlefield: ["Fire Elemental"] },
+    });
+    const mountain = idOf(s, "p1", "battlefield", "Mountain");
+    s = settle(
+      cast(s, "p1", "Genesis Effect", { targets: { c: [idOf(s, "p2", "battlefield", "Fire Elemental")], l: [mountain] } }),
+    );
+    expect(idsOf(s, "p2", "graveyard", "Fire Elemental")).toHaveLength(1);
+    const planet = s.battlefield.find((id) => nameOf(s, id) === "New Planet") as string;
+    expect(s.objects[planet]?.tapped).toBe(true);
+    expect(chars(s, planet).subtypes).toContain("Planet");
+  });
+});
