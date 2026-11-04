@@ -396,9 +396,9 @@ export function legalActions(s: GameState, player: PlayerId): ActionOption[] {
   // Playable cards: hand, graveyard (flashback, Muldrotha, Zul Ashur…) and exile (impulse, Etali, Tinybones).
   const graveyard = (s.players[player]?.graveyard ?? []).filter((id) => castTerms(s, player, id) || canPlayLand(s, player, id));
   const exiled = s.exile.filter((id) => castTerms(s, player, id) || canPlayLand(s, player, id));
-  // Top of the library (Vizier of the Menagerie).
+  // Top of the library (Vizier of the Menagerie; a land: Captain Pike, Bolas's Citadel).
   const top = s.players[player]?.library[0];
-  if (top && castTerms(s, player, top)) exiled.push(top);
+  if (top && (castTerms(s, player, top) || canPlayLand(s, player, top))) exiled.push(top);
   // Command zone: their commander (903.8).
   const command = (s.players[player]?.command ?? []).filter((id) => castTerms(s, player, id));
   for (const card of [...hand, ...graveyard, ...exiled, ...command]) {

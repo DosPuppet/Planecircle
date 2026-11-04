@@ -875,3 +875,135 @@ describe("Star Trek: red", () => {
     expect(chars(s, planet).subtypes).toContain("Planet");
   });
 });
+
+describe("Star Trek: green", () => {
+  it("Holo-Engineer: your tokens are 3/3 Illusions instead (a Food becomes an Illusion)", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Forest", 2), "Holo-Engineer"], hand: ["Neelix, Moral Support"] } });
+    s = settle(cast(s, "p1", "Neelix, Moral Support"));
+    expect(s.battlefield.some((id) => nameOf(s, id) === "Food")).toBe(false);
+    expect(s.battlefield.filter((id) => nameOf(s, id) === "Illusion")).toHaveLength(1);
+  });
+
+  it("Captain Kathryn Janeway: an additional land; each creature of yours that enters explores", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Forest", 4), hand: ["Captain Kathryn Janeway", "Forest", "Forest"], library: ["Opt", "Forest"] },
+    });
+    s = settle(cast(s, "p1", "Captain Kathryn Janeway"));
+    const janeway = idOf(s, "p1", "battlefield", "Captain Kathryn Janeway");
+    // Opt is not a land: a +1/+1 counter.
+    expect(s.objects[janeway]?.counters["+1/+1"]).toBe(1);
+    s = act(s, "p1", { type: "playLand", card: idsOf(s, "p1", "hand", "Forest")[0] as string });
+    expect(legalActions(s, "p1").some((a) => a.type === "playLand")).toBe(true);
+  });
+
+  it("Captain Pike: power and toughness equal to the differently named lands; lands from the top of the library", () => {
+    const s = scenario({
+      p1: { battlefield: [...lands("Forest", 3), "Island", "Captain Pike, Fullness of Time"], library: ["Swamp"] },
+    });
+    const pike = idOf(s, "p1", "battlefield", "Captain Pike, Fullness of Time");
+    expect(chars(s, pike).power).toBe(2);
+    expect(chars(s, pike).toughness).toBe(2);
+    const top = s.players.p1?.library[0] as string;
+    expect(legalActions(s, "p1").some((a) => a.type === "playLand" && a.card === top)).toBe(true);
+    const t = act(s, "p1", { type: "playLand", card: top });
+    expect(idsOf(t, "p1", "battlefield", "Swamp")).toHaveLength(1);
+    // A third name: 3/3.
+    expect(chars(t, pike).power).toBe(3);
+  });
+
+  it("Dr. Joseph M'Benga: twice as many counters on your creatures; the others with counters have hexproof", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Plains", 1), "Dr. Joseph M'Benga", "Bear Cub"], hand: ["Emergency Medical Hologram"] },
+    });
+    const cub = idOf(s, "p1", "battlefield", "Bear Cub");
+    s = settle(cast(s, "p1", "Emergency Medical Hologram", { targets: { t: [cub] } }), (req) =>
+      req.type === "pick" && req.options.includes(cub) ? [cub] : undefined,
+    );
+    expect(s.objects[cub]?.counters["+1/+1"]).toBe(2);
+    expect(chars(s, cub).keywords).toContain("hexproof");
+  });
+
+  it("Branching Timeline: the permanent cards among the top X enter tapped", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Forest", 6), "Island", "Swamp"],
+        hand: ["Branching Timeline"],
+        library: ["Bear Cub", "Opt", "Plains", "Llanowar Elves"],
+      },
+    });
+    s = settle(cast(s, "p1", "Branching Timeline"));
+    // Forest, Island, Swamp: three cards.
+    expect(s.objects[idOf(s, "p1", "battlefield", "Bear Cub")]?.tapped).toBe(true);
+    expect(idsOf(s, "p1", "battlefield", "Plains")).toHaveLength(1);
+    expect(idsOf(s, "p1", "battlefield", "Llanowar Elves")).toHaveLength(0);
+  });
+
+  it("Genesis Device: a basic land or Planet as it enters; sacrifice lands for that many", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Forest", 3), hand: ["Genesis Device"], library: ["Vulcan", "Island", "Swamp"] },
+    });
+    s = settle(cast(s, "p1", "Genesis Device"), (req, _p, cur) => pickNamed(cur, req, "Vulcan"));
+    expect(idsOf(s, "p1", "battlefield", "Vulcan")).toHaveLength(1);
+  });
+
+  it("Jake Sisko: landfall gains 1 life; the second resolution this turn investigates", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Forest", 3), "Jake Sisko, War Correspondent"],
+        hand: ["Forest", "David and Carol Marcus, Creators"],
+      },
+    });
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Forest") }));
+    expect(s.players.p1?.life).toBe(21);
+    s = settle(cast(s, "p1", "David and Carol Marcus, Creators"));
+    // The New Planet token: a second landfall, a Clue.
+    expect(s.players.p1?.life).toBe(22);
+    expect(s.battlefield.some((id) => nameOf(s, id) === "Clue")).toBe(true);
+  });
+
+  it("Jadzia Dax: at your first main phase, a +1/+1 counter and {G} per counter", () => {
+    let s = scenario({
+      active: "p2",
+      p1: { battlefield: [{ name: "Jadzia Dax, Living Legacy", counters: { "+1/+1": 1 } }], library: lands("Forest", 3) },
+    });
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.step === "main1" && x.stack.length > 0));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Jadzia Dax, Living Legacy")]?.counters["+1/+1"]).toBe(2);
+    expect(s.players.p1?.manaPool.G).toBe(2);
+  });
+
+  it("Common Goal: one or two creatures of yours each deal damage equal to their power", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Forest", 2), "Bear Cub", "Llanowar Elves"], hand: ["Common Goal"] },
+      p2: { battlefield: ["Serra Angel"] },
+    });
+    const angel = idOf(s, "p2", "battlefield", "Serra Angel");
+    s = settle(
+      cast(s, "p1", "Common Goal", {
+        targets: { a: [idOf(s, "p1", "battlefield", "Bear Cub"), idOf(s, "p1", "battlefield", "Llanowar Elves")], b: [angel] },
+      }),
+    );
+    expect(s.objects[angel]?.damage).toBe(3);
+  });
+
+  it("Temporal Conqueror: mill 3, a land card to your hand, otherwise a Treasure", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Forest", 3), hand: ["Temporal Conqueror"], library: ["Opt", "Bear Cub", "Opt", "Forest"] },
+    });
+    s = settle(cast(s, "p1", "Temporal Conqueror"));
+    expect(s.battlefield.some((id) => nameOf(s, id) === "Treasure")).toBe(true);
+  });
+
+  it("Species 8472: strange new worlds life, can't be blocked by artifact creatures", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Forest", 4), "Island", "Swamp"], hand: ["Species 8472"] } });
+    s = settle(cast(s, "p1", "Species 8472"));
+    expect(s.players.p1?.life).toBe(23);
+  });
+
+  it("Support Mission: a creature of yours enters with a +1/+1 counter; two at five quest counters", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Forest", 2), { name: "Support Mission", counters: { quest: 4 } }], hand: ["Bear Cub"] },
+    });
+    s = settle(cast(s, "p1", "Bear Cub"));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Bear Cub")]?.counters["+1/+1"]).toBe(2);
+  });
+});

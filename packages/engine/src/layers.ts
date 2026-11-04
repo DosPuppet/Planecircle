@@ -16,7 +16,7 @@
 import { castOption } from "./cardDef";
 import { capReached, MAX_LAYER_PASSES } from "./limits";
 import { manaValue } from "./mana";
-import { hasName, isCreatureType, printedName, shareName } from "./names";
+import { hasName, isCreatureType, nameList, printedName, shareName } from "./names";
 import { grantedSpellKeywords } from "./stack";
 import { commandZoneAbilities, counterPT, obj } from "./state";
 import { playerStatics } from "./statics";
@@ -201,6 +201,8 @@ export const CDA_AMOUNT_KINDS: ReadonlySet<string> = new Set([
   "aggregate:distinct:color",
   "aggregate:sum:counters",
   "aggregate:max:manaValue",
+  // Strange new worlds (Captain Pike, The Traveler): the differently named lands you control.
+  "aggregate:distinct:name",
   // Dragon Man, Reformed Robot: the greatest mana value among your permanents and graveyard cards.
   "max",
   "aggregate:max:manaValue:graveyard:you",
@@ -258,6 +260,16 @@ function cdaAggregate(s: GameState, o: GameObject, a: Extract<Amount, { kind: "a
       return permanents().reduce((n, id) => n + Math.max(0, obj(s, id).counters[a.counter ?? ""] ?? 0), 0);
     case "aggregate:max:manaValue":
       return Math.max(0, ...permanents().map((id) => manaValue(s.defs[obj(s, id).defId]?.manaCost)));
+    case "aggregate:distinct:name": {
+      // Names of the previous pass (a copy), otherwise printed (a token: its name).
+      const names = new Set<string>();
+      for (const id of permanents()) {
+        const x = obj(s, id);
+        const d = s.defs[x.faceDefId ?? x.defId];
+        for (const n of nameList(provisional?.get(id)?.name ?? (d ? printedName(d) : undefined))) names.add(n);
+      }
+      return names.size;
+    }
     case "aggregate:max:manaValue:graveyard:you":
       return Math.max(
         0,

@@ -135,3 +135,22 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Left for later:** Brazen Bluff (an opponent may exile their spell), Lwaxana Troi (another creature's triggers twice
   while she stays tapped), Q, Stacking the Deck (a card in exile gains an ability that copies it).
 - **Tests:** 12 rules tests ("Star Trek: red").
+
+## Sublot A5: green cards ✅ (208 / 296)
+
+- **Cards (40):** Adversary by Algorithm, Amok Time, Astute Terraformer, Branching Timeline, Captain Jonathan Archer,
+  Captain Kathryn Janeway, Captain Pike, Fullness of Time, Cold-Blooded Crew, Common Goal, Culber and Stamets,
+  Star-Crossed, Dathon and Picard at El-Adrel, David and Carol Marcus, Creators, Dominion Assault Force, Dominion
+  Supervisor, Dr. Joseph M'Benga, Dr. Leonard "Bones" McCoy, Final Frontier, Genesis Device, Holo-Engineer, Hologram
+  Stalker, I'm a Doctor, Not a . . ., Jadzia Dax, Living Legacy, Jake Sisko, War Correspondent, MACO Strike Team, Moopsy,
+  Neelix, Moral Support, Photosynthetic Physician, Rok-Tahk, Budding Scientist, Saru, Unthreatened, Saurian Explorer,
+  Species 8472, Stable Wormhole, Support Mission, Syndicate Liquidators, Temporal Conqueror, Test of Courage, U.S.S.
+  Discovery, at Black Alert, U.S.S. Voyager, Lone Wanderer, Warp Speed, Xindi Surveyors.
+- **Engine:** the differently named lands as a power and toughness defined by an ability (`aggregate:distinct:name`,
+  `cdaValue`: Captain Pike, The Traveler); `legalActions` offers a land on top of the library that may be played
+  (Captain Pike; Bolas's Citadel's lands were accepted but not offered: the AI never played them).
+- **Approximation:** Species 8472's targeting restriction is hexproof from opposing artifacts (`docs/approximations.md`).
+- **Bundle:** the application chunk's budget goes from 2,450 to 2,550 KB (2,453 KB with 208 Star Trek cards).
+- **Left for later:** First Contact ("if this spell is the first spell you've cast this game"), Sylvia Tilly, Joy of
+  Discovery ("you may pay {1} and exile a card from your graveyard").
+- **Tests:** 12 rules tests ("Star Trek: green").
