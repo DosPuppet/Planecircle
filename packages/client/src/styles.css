@@ -2295,9 +2295,16 @@ button.emblem-chip.activatable {
 .sound-toggle:hover {
   border-color: var(--gold);
 }
-.sound-control input[type="range"] {
+.sound-control input[type="range"],
+.music-control input[type="range"] {
   width: 80px;
   accent-color: var(--gold);
+}
+.music-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
 }
 .lobby-head h1 {
   font-family: var(--font-display);

@@ -60,8 +60,43 @@ function arena(): Plugin {
   };
 }
 
+/**
+ * Music of the 3D arenas (tools/music.ts): /music/ served from `MTGX_MUSIC_DIR` or data/music/ at the repository root,
+ * as the game server does in production (single byte ranges included); without it, an empty manifest (no music).
+ */
+function music(): Plugin {
+  const dir = process.env.MTGX_MUSIC_DIR || fileURLToPath(new URL("../../data/music", import.meta.url));
+  const TYPES: Record<string, string> = { mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", json: "application/json" };
+  return {
+    name: "mtgx-music",
+    configureServer(server) {
+      server.middlewares.use("/music", (req, res, next) => {
+        const m = req.url?.match(/^\/([a-z0-9-]+(?:\.[a-f0-9]{8})?\.(mp3|ogg|m4a|json))$/);
+        if (!m?.[1] || !m[2]) return next();
+        const file = join(dir, m[1]);
+        res.setHeader("Content-Type", TYPES[m[2]] ?? "application/octet-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        if (!existsSync(file)) {
+          if (m[1] === "manifest.json") return res.end('{"version":0,"tracks":{}}\n');
+          res.statusCode = 404;
+          return res.end();
+        }
+        const data = readFileSync(file);
+        const r = req.headers.range?.match(/^bytes=(\d+)-(\d*)$/);
+        res.setHeader("Accept-Ranges", "bytes");
+        if (!r?.[1] || Number(r[1]) >= data.length) return res.end(data);
+        const start = Number(r[1]);
+        const end = r[2] ? Math.min(Number(r[2]), data.length - 1) : data.length - 1;
+        res.statusCode = 206;
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${data.length}`);
+        res.end(data.subarray(start, end + 1));
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), customArt(), arena()],
+  plugins: [react(), customArt(), arena(), music()],
   worker: { format: "es" },
   build: {
     // Card data (6 MB, 1 MB compressed) is a file of its own: a code update does not force a new download of it, and it

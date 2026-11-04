@@ -20,7 +20,6 @@ import {
   ref,
   STRANGE_NEW_WORLDS,
   spell,
-  staticAbility,
   target,
   triggered,
   when,

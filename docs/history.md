@@ -451,3 +451,12 @@ them for a rotation. No French printing yet: the cards are in English, their abi
 - **Stardates:** 16 of its 17 new cards (Sen Triplets left: casting spells from an opponent's hand).
 - **Tests:** 113 rules tests in `engine/test/trk.test.ts`, 9 in `sds.test.ts`; smoke tests for both sets.
 
+
+## 22. Music of the 3D arenas (2026-11-04)
+
+The user made a track for each 3D arena with ACE-Step 1.5 (the tavern: medieval tavern folk; the shrine: lo-fi hip hop
+with Japanese instruments; the neon city: synthwave). `npm run music` copies them from a local folder into
+`data/music/` (outside Git, named by their hash), the server and Vite serve them on `/music/` (single byte ranges, which
+Safari needs to play audio), and `Board3D` plays its arena's track in a loop through the page's audio context, faded in
+and out, its volume in the drawer while it plays (M mutes it with the sound effects). Silent in the interface tests;
+checked once in Chromium (each arena's track, the slider, M, back to the lobby); `server/test/music.test.ts`.

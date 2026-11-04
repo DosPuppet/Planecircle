@@ -47,6 +47,11 @@ export interface ServerOptions {
    * (MTGX_ARENA_DIR, data/arena by default). Absent: an empty manifest, and the 3D board draws its plain table.
    */
   arenaDir?: string;
+  /**
+   * Music of the 3D arenas (`tools/music.ts`), served on /music/: directory prepared outside Git (MTGX_MUSIC_DIR,
+   * data/music by default). Absent: an empty manifest, and the arenas play no music.
+   */
+  musicDir?: string;
   /** Fetch of a Scryfall image for the /scry/ relay (replaceable in the tests). */
   fetchImage?: (url: string) => Promise<Response>;
   config?: Partial<RoomConfig>;
@@ -324,6 +329,30 @@ const ARENA: ServedDir = {
   empty: '{"version":0}\n',
 };
 
+/**
+ * Music of the 3D arenas: /music/<arena>.<hash>.(mp3|ogg|m4a) and /music/manifest.json, from the directory prepared by
+ * `tools/music.ts`.
+ */
+export const MUSIC_PREFIX = "/music/";
+const MUSIC: ServedDir = {
+  path: /^\/music\/([a-z0-9-]+(?:\.[a-f0-9]{8})?\.(mp3|ogg|m4a|json))$/,
+  types: { mp3: "audio/mpeg", ogg: "audio/ogg", m4a: "audio/mp4", json: "application/json" },
+  immutable: /\.[a-f0-9]{8}\.(mp3|ogg|m4a)$/,
+  empty: '{"version":0,"tracks":{}}\n',
+};
+
+/**
+ * A single byte range (`Range: bytes=a-b`, `a-`, `-n`) of a file of `size` bytes: the media players ask for them
+ * (Safari plays no audio without them). `null`: no range or several (the whole file); `"invalid"`: out of the file.
+ */
+export function byteRange(header: string | undefined, size: number): { start: number; end: number } | null | "invalid" {
+  const m = header?.match(/^bytes=(\d*)-(\d*)$/);
+  if (!m || (!m[1] && !m[2])) return null;
+  const start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+  const end = m[1] && m[2] ? Math.min(Number(m[2]), size - 1) : size - 1;
+  return start > end || start >= size ? "invalid" : { start, end };
+}
+
 function serveDir(spec: ServedDir, dir: string | undefined, req: IncomingMessage, res: ServerResponse): void {
   if (req.method !== "GET" && req.method !== "HEAD") {
     res.writeHead(405).end();
@@ -344,14 +373,27 @@ function serveDir(spec: ServedDir, dir: string | undefined, req: IncomingMessage
     } else res.writeHead(404).end();
     return;
   }
-  res.writeHead(200, {
+  const size = statSync(file).size;
+  const headers = {
     ...SECURITY_HEADERS,
     "Content-Type": type,
     "Cache-Control": spec.immutable.test(name) ? "public, max-age=31536000, immutable" : "no-cache",
-    "Content-Length": statSync(file).size,
-  });
+    "Accept-Ranges": "bytes",
+  };
+  const range = byteRange(req.headers.range, size);
+  if (range === "invalid") {
+    res.writeHead(416, { ...headers, "Content-Range": `bytes */${size}` }).end();
+    return;
+  }
+  if (range)
+    res.writeHead(206, {
+      ...headers,
+      "Content-Range": `bytes ${range.start}-${range.end}/${size}`,
+      "Content-Length": range.end - range.start + 1,
+    });
+  else res.writeHead(200, { ...headers, "Content-Length": size });
   if (req.method === "HEAD") res.end();
-  else createReadStream(file).pipe(res);
+  else createReadStream(file, range ?? {}).pipe(res);
 }
 
 /** Server version: the commit, set at build time (`tools/build-server.ts`); "dev" under tsx. */
@@ -437,6 +479,7 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
   const root = opts.staticDir && existsSync(opts.staticDir) ? resolve(opts.staticDir) : undefined;
   const artDir = opts.artDir && existsSync(opts.artDir) ? resolve(opts.artDir) : undefined;
   const arenaDir = opts.arenaDir && existsSync(opts.arenaDir) ? resolve(opts.arenaDir) : undefined;
+  const musicDir = opts.musicDir && existsSync(opts.musicDir) ? resolve(opts.musicDir) : undefined;
   const http = createHttpServer((req, res) => {
     try {
       handle(req, res);
@@ -472,6 +515,10 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
     }
     if (req.url?.startsWith(ARENA_PREFIX)) {
       serveDir(ARENA, arenaDir, req, res);
+      return;
+    }
+    if (req.url?.startsWith(MUSIC_PREFIX)) {
+      serveDir(MUSIC, musicDir, req, res);
       return;
     }
     serveStatic(root, req, res);

@@ -24,6 +24,7 @@ const server = await startServer({
   staticDir,
   artDir: process.env.MTGX_ART_DIR || join(process.cwd(), "data", "art"),
   arenaDir: process.env.MTGX_ARENA_DIR || join(process.cwd(), "data", "arena"),
+  musicDir: process.env.MTGX_MUSIC_DIR || join(process.cwd(), "data", "music"),
   ...(num(process.env.MTGX_AI_WORKERS) !== undefined ? { aiWorkers: num(process.env.MTGX_AI_WORKERS) } : {}),
   allowedOrigins: (process.env.MTGX_ORIGINS ?? "")
     .split(",")

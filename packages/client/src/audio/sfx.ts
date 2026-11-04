@@ -17,43 +17,52 @@ const STORAGE_KEY = "planecircle.audio";
 // ---------------------------------------------------------------------------
 
 interface AudioSettings {
+  /** Sound effects. */
   volume: number;
+  /** Music of the 3D arenas (music.ts). */
+  music: number;
+  /** Both silent (M). */
   muted: boolean;
 }
+
+const level = (v: unknown, otherwise: number) => (typeof v === "number" ? Math.min(1, Math.max(0, v)) : otherwise);
 
 function loadSettings(): AudioSettings {
   try {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<AudioSettings> | null;
-    return {
-      volume: typeof raw?.volume === "number" ? Math.min(1, Math.max(0, raw.volume)) : 0.7,
-      muted: raw?.muted === true,
-    };
+    return { volume: level(raw?.volume, 0.7), music: level(raw?.music, 0.5), muted: raw?.muted === true };
   } catch {
-    return { volume: 0.7, muted: false };
+    return { volume: 0.7, music: 0.5, muted: false };
   }
 }
 
-export const useAudio = create<AudioSettings & { setVolume(v: number): void; toggleMute(): void }>((set, get) => {
-  const save = () => {
-    try {
-      const { volume, muted } = get();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume, muted }));
-    } catch {
-      // storage unavailable (private browsing…): setting not kept
-    }
-  };
-  return {
-    ...loadSettings(),
-    setVolume(volume) {
-      set({ volume, muted: volume === 0 ? get().muted : false });
-      save();
-    },
-    toggleMute() {
-      set({ muted: !get().muted });
-      save();
-    },
-  };
-});
+export const useAudio = create<AudioSettings & { setVolume(v: number): void; setMusic(v: number): void; toggleMute(): void }>(
+  (set, get) => {
+    const save = () => {
+      try {
+        const { volume, music, muted } = get();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume, music, muted }));
+      } catch {
+        // storage unavailable (private browsing…): setting not kept
+      }
+    };
+    return {
+      ...loadSettings(),
+      setVolume(volume) {
+        set({ volume, muted: volume === 0 ? get().muted : false });
+        save();
+      },
+      setMusic(music) {
+        set({ music, muted: music === 0 ? get().muted : false });
+        save();
+      },
+      toggleMute() {
+        set({ muted: !get().muted });
+        save();
+      },
+    };
+  },
+);
 
 // ---------------------------------------------------------------------------
 // Playback
@@ -69,7 +78,8 @@ let voices = 0;
 const devLog: string[] | null = import.meta.env.DEV ? [] : null;
 if (devLog) (window as unknown as { __sfxLog: string[] }).__sfxLog = devLog;
 
-function context(): AudioContext | null {
+/** The page's audio context (one for the sound effects and the music), created suspended until the first gesture. */
+export function context(): AudioContext | null {
   if (ctx) return ctx;
   try {
     ctx = new AudioContext();

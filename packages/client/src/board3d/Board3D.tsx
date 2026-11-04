@@ -7,6 +7,7 @@
 import "./board3d.css";
 import { msg, type ObjectView, type PlayerView } from "@mtgx/engine";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useArenaMusic } from "../audio/music";
 import { Arrows } from "../board/Arrows";
 import { ActionPanel, CenterStrip, Hand, OpponentHand, PlayerBar, useBoardTheme, usePermanentGlow } from "../board/Board";
 import { Card } from "../board/Card";
@@ -70,6 +71,7 @@ function projectRect(vp: Mat4, size: { w: number; h: number }, table: Table, r: 
 }
 
 export default function Board3D({ arena: arenaId, onFail }: { arena: string; onFail: () => void }) {
+  useArenaMusic(arenaId);
   const view = useGame((s) => s.view);
   const lang = useGame((s) => s.lang);
   const attackers = useGame((s) => s.attackers);

@@ -23,6 +23,7 @@
     "import-printings": "tsx tools/import-printings.ts",
     "custom-art": "tsx tools/custom-art.ts",
     "arena-assets": "tsx tools/arena-assets.ts",
+    "music": "tsx tools/music.ts",
     "ui-smoke": "tsx tools/ui-smoke.ts",
     "bench": "tsx tools/bench.ts",
     "coverage": "tsx tools/card-coverage.ts",

@@ -1,7 +1,11 @@
-/** Sound setting: speaker (muted / on, shortcut M), volume, and a panel to listen to every sound. */
+/**
+ * Sound setting: speaker (muted / on, shortcut M), volume, and a panel to listen to every sound; the music volume
+ * while a 3D arena plays its track.
+ */
 import { useState } from "react";
 import { Dialog } from "../Dialog";
 import { useLocalize, useT } from "../localize";
+import { useMusic } from "./music";
 import { playSound, preloadSounds, unlockAudio, useAudio } from "./sfx";
 import { SOUND_LABELS, type SoundKey } from "./sounds";
 
@@ -80,6 +84,28 @@ export function SoundControl() {
         ♪
       </button>
       {testing && <SoundTest onClose={() => setTesting(false)} />}
+    </div>
+  );
+}
+
+/** Music volume of the 3D arena (music.ts): only while its track plays; silent too with the sound muted. */
+export function MusicControl() {
+  const playing = useMusic((s) => s.playing !== null);
+  const { music, muted, setMusic } = useAudio();
+  const t = useT();
+  if (!playing) return null;
+  return (
+    <div className="music-control" title={t("Music of the arena")}>
+      <span>{t("Music")}</span>
+      <input
+        type="range"
+        min={0}
+        max={1}
+        step={0.05}
+        value={muted ? 0 : music}
+        onChange={(e) => setMusic(Number(e.target.value))}
+        aria-label={t("Music volume")}
+      />
     </div>
   );
 }

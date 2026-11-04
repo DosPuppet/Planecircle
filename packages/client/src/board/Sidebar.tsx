@@ -1,6 +1,6 @@
 import { type CardFace, msg, type ObjectView } from "@mtgx/engine";
 import { useEffect, useRef, useState } from "react";
-import { SoundControl } from "../audio/SoundControl";
+import { MusicControl, SoundControl } from "../audio/SoundControl";
 import { ARENAS_3D, BOARD_THEMES } from "../boardThemes";
 import { glossaryForKeyword } from "../glossary/entries";
 import { termsIn } from "../glossary/match";
@@ -528,6 +528,7 @@ function Settings() {
     <div className="settings">
       <LangToggle />
       <SoundControl />
+      <MusicControl />
       <label className="toggle" title={t("Receive priority at every step, without automation")}>
         <input type="checkbox" checked={settings.fullControl} onChange={(e) => setFullControl(e.target.checked)} />
         {t("Full control")}
