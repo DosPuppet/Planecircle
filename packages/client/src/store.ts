@@ -866,6 +866,15 @@ const PACE_KEY = "planecircle.pace";
 const SETTINGS_KEY = "planecircle.autopilot";
 const LANG_KEY = "planecircle.lang";
 
+/**
+ * Own-turn stops saved before the stop after one's attackers (2026-11-04): unchanged since the old default, they take the
+ * new one (a combat trick before blocks); stops set by hand stay as they are.
+ */
+function upgradeOwnStops(own: Step[]): Step[] {
+  const old: Step[] = ["main1", "main2", "declareBlockers"];
+  return own.length === old.length && old.every((st) => own.includes(st)) ? [...DEFAULT_AUTOPILOT.stops.own] : own;
+}
+
 /** Autopilot settings kept from one session to the next (stops, full control, hold priority). */
 function loadSettings(): AutopilotSettings {
   const base = structuredClone(DEFAULT_AUTOPILOT);
@@ -878,7 +887,7 @@ function loadSettings(): AutopilotSettings {
       ...(typeof raw.holdPriority === "boolean" ? { holdPriority: raw.holdPriority } : {}),
       ...(typeof raw.revealOpponentStack === "boolean" ? { revealOpponentStack: raw.revealOpponentStack } : {}),
       ...(raw.stops && Array.isArray(raw.stops.own) && Array.isArray(raw.stops.opponent)
-        ? { stops: { own: raw.stops.own, opponent: raw.stops.opponent } }
+        ? { stops: { own: upgradeOwnStops(raw.stops.own), opponent: raw.stops.opponent } }
         : {}),
       ...(raw.autoAnswers && typeof raw.autoAnswers === "object"
         ? {

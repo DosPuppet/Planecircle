@@ -5,7 +5,7 @@ import { createGame, submit } from "../src/game";
 import { legalActions } from "../src/legal";
 import { solvePayment } from "../src/mana";
 import { chars } from "../src/state";
-import { act, cast, customCard, idOf, idsOf, passAccepting, passBoth, passUntil, scenario } from "./helpers";
+import { act, attack, cast, customCard, idOf, idsOf, passAccepting, passBoth, passUntil, scenario } from "./helpers";
 
 const [green, red] = [deckById("welcome-green"), deckById("welcome-red")];
 
@@ -425,6 +425,18 @@ describe("autopilot", () => {
     const theirs = scenario({ active: "p2", step: "main2", p1: { battlefield: ["Forest"] } });
     theirs.pending = { kind: "priority", player: "p1" };
     expect(autopilotDecision(theirs, "p1", DEFAULT_AUTOPILOT)).toEqual({ type: "pass" });
+  });
+
+  it("own attack: stops after the attackers are declared when an instant can be cast, even if the opponent does nothing", () => {
+    const run = (hand: string[]) => {
+      let s = scenario({ p1: { battlefield: ["Forest", "Bear Cub"], hand } });
+      s = attack(s, [idOf(s, "p1", "battlefield", "Bear Cub")]);
+      return autopilotDecision(s, "p1", DEFAULT_AUTOPILOT);
+    };
+    // A combat trick in hand: the player gets priority before blocks.
+    expect(run(["Giant Growth"])).toBeNull();
+    // Nothing to cast: the autopilot passes.
+    expect(run([])).toEqual({ type: "pass" });
   });
 
   it("stops in the main phase when something can be played", () => {

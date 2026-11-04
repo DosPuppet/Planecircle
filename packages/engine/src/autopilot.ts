@@ -35,10 +35,14 @@ export interface AutopilotSettings {
   autoAnswers?: Record<string, 0 | 1>;
 }
 
+/**
+ * Default stops (only when something can be done there): your main phases, after your attackers are declared (a combat
+ * trick or a flash creature before blocks) and after blockers; during an opponent's turn, their attack and their blocks.
+ */
 export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   fullControl: false,
   stops: {
-    own: ["main1", "main2", "declareBlockers"],
+    own: ["main1", "declareAttackers", "declareBlockers", "main2"],
     opponent: ["declareAttackers", "declareBlockers"],
   },
   passUntilTurn: null,
