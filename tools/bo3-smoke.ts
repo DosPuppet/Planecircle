@@ -1,6 +1,7 @@
 /**
  * End-to-end BO3 match against the AI: game 1 conceded, score and sideboard between the games (one swap in each
- * direction), game 2 started by the loser, then match lost 0–2. Screenshots in test-results/bo3/.
+ * direction), game 2 started by the loser, then match lost 0–2, and "Rematch" starts a new match with the original deck.
+ * Screenshots in test-results/bo3/.
  * Requires: `npm run dev` running (restarted after an engine change).
  */
 import { mkdirSync } from "node:fs";
@@ -130,8 +131,26 @@ await page
   .catch(() => fail("match outcome missing"));
 if ((await page.locator(".sideboard-editor").count()) > 0) await fail("sideboard offered after the end of the match");
 await page.screenshot({ path: `${OUT}/2-match-lost.png` });
+
+// Rematch: a new match, from 0–0, with the deck of the start of the match.
+await page.locator(".gameover").getByRole("button", { name: "Revanche" }).click();
+await page
+  .waitForFunction(
+    () => {
+      const s = (window as unknown as W).__mtgx.getState();
+      return s.localMatch?.game === 1 && !s.localMatch.winner && !!s.view && !s.view.over;
+    },
+    undefined,
+    { timeout: 20_000 },
+  )
+  .catch(() => fail("the rematch does not start a new match"));
+const m3 = await state();
+if (Object.values(m3.localMatch?.wins ?? {}).some((n) => n > 0)) await fail("the new match does not start from 0–0");
+if (m3.localMatch?.deck.main.some(([, n]) => n === "Giant Growth")) await fail("the new match keeps the sideboard swap");
 console.log(
-  errors.length ? `page errors: ${errors.join(" | ")}` : "ok: BO3 against the AI (sideboard, loser starts, match outcome)",
+  errors.length
+    ? `page errors: ${errors.join(" | ")}`
+    : "ok: BO3 against the AI (sideboard, loser starts, match outcome, rematch)",
 );
 await browser.close();
 process.exit(errors.length ? 1 : 0);

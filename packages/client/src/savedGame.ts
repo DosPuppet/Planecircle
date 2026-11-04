@@ -21,12 +21,35 @@ export interface SavedMatch {
   format?: Format;
 }
 
+/** A deck of a game against the AI: main deck, sideboard (outside the game) and commander(s). */
+export interface LocalSeatDeck {
+  main: DeckEntries;
+  sideboard?: DeckEntries;
+  commander?: DeckEntries;
+}
+
+/**
+ * A game against the AI as it was started: "Rematch" starts it again (a new match for a BO3), "Change the deck" with
+ * another deck of the player against the same opponents.
+ */
+export interface LocalSetup {
+  player: LocalSeatDeck;
+  ai: LocalSeatDeck[];
+  aiLevel?: AiLevel;
+  /** Format of the game: the decks the player can change to (Commander: a game with commanders). */
+  format: Format;
+  /** A best-of-three match (duel). */
+  bestOf?: 3;
+}
+
 export interface SavedLocalGame {
   version: 1;
   record: GameRecord;
   aiLevel?: AiLevel;
   /** BO3 match at the start of the current game (the resumed game counts when it ends), if there is one. */
   match: SavedMatch | null;
+  /** How the game (or the match) was started, for a rematch after a resume (absent in older saves). */
+  setup?: LocalSetup;
   /** Game log at the time of the save. */
   log?: LogLine[];
   savedAt: string;
@@ -43,12 +66,24 @@ export function loadSavedGame(): SavedLocalGame | null {
       record: raw.record,
       aiLevel: raw.aiLevel,
       match: raw.match ?? null,
+      ...(isSetup(raw.setup) ? { setup: raw.setup } : {}),
       log: Array.isArray(raw.log) ? raw.log : [],
       savedAt: raw.savedAt ?? "",
     };
   } catch {
     return null;
   }
+}
+
+function isSetup(x: unknown): x is LocalSetup {
+  const s = x as Partial<LocalSetup> | null | undefined;
+  return (
+    !!s &&
+    Array.isArray(s.player?.main) &&
+    Array.isArray(s.ai) &&
+    s.ai.every((a) => Array.isArray(a?.main)) &&
+    typeof s.format === "string"
+  );
 }
 
 export function storeSavedGame(game: SavedLocalGame): void {

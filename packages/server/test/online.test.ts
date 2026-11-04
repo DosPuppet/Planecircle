@@ -201,7 +201,9 @@ describe("deck chosen in the room", () => {
     a.send({ type: "deck", deck: GREEN });
     await a.next("room", (m) => m.room.players[0]?.ready === true);
     a.send({ type: "unready" });
-    await b.next("room", (m) => m.room.players[0]?.ready === false);
+    // Confirmed on Alice's own socket (Bob may still hold a room from before her deck, ready false too): her "unready"
+    // is handled before Bob's deck, which would otherwise start the game under load.
+    await a.next("room", (m) => m.room.players[0]?.ready === false);
     b.send({ type: "deck", deck: RED });
     await a.next("room", (m) => m.room.players[1]?.ready === true);
     // Alice is no longer ready: no game yet.

@@ -1,7 +1,7 @@
 /** Saving the local game: the record is rebuilt from the worker's messages. */
 import type { GameRecord } from "@mtgx/engine";
 import { describe, expect, it, vi } from "vitest";
-import { type SavedLocalGame, SaveWriter } from "../src/savedGame";
+import { loadSavedGame, type SavedLocalGame, SaveWriter, storeSavedGame } from "../src/savedGame";
 
 const header: GameRecord = {
   format: "mtgx-game",
@@ -72,5 +72,29 @@ describe("saving the local game", () => {
       ["p1", { type: "keep" }],
       ["p2", { type: "mulligan" }],
     ]);
+  });
+
+  it("the game's setup is kept for a rematch after a resume; a malformed one is dropped", () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, v),
+      removeItem: (k: string) => store.delete(k),
+    });
+    const setup = {
+      player: { main: [[60, "Forest"]] as [number, string][], sideboard: [[2, "Giant Growth"]] as [number, string][] },
+      ai: [{ main: [[60, "Island"]] as [number, string][] }, { main: [[60, "Swamp"]] as [number, string][] }],
+      aiLevel: "medium" as const,
+      format: "unlimited" as const,
+    };
+    storeSavedGame({ version: 1, record: header, match: null, setup, savedAt: "" });
+    expect(loadSavedGame()?.setup).toEqual(setup);
+    // An older save (no setup), or one whose setup is not readable: the game resumes, without a rematch.
+    storeSavedGame({ version: 1, record: header, match: null, savedAt: "" });
+    expect(loadSavedGame()?.setup).toBeUndefined();
+    store.set("planecircle.localGame", JSON.stringify({ version: 1, record: header, match: null, setup: { player: {} } }));
+    expect(loadSavedGame()?.record.seed).toBe(42);
+    expect(loadSavedGame()?.setup).toBeUndefined();
+    vi.unstubAllGlobals();
   });
 });

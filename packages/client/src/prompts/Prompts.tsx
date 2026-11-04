@@ -11,9 +11,12 @@ import {
   plainText,
 } from "@mtgx/engine";
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Card, CardBack, ManaCost, RulesText } from "../board/Card";
 import { Dialog } from "../Dialog";
+import { useAllDecks } from "../decks/store";
 import { faceName, type Lang } from "../i18n";
+import { DeckChoice } from "../lobby/Lobby";
 import { useLocalize, useT } from "../localize";
 import { myActions, type PlayableOption, useGame } from "../store";
 import { textIn } from "../translate";
@@ -1022,10 +1025,72 @@ function Eliminated({ view }: { view: GameView }) {
   return (
     <div className="eliminated-banner" role="status" data-testid="eliminated">
       <span>{t("You have been eliminated. The game goes on without you.")}</span>
+      {/* Against the AI: no need to watch the end to play again. */}
+      <PlayAgain />
       <button type="button" className="btn" onClick={backToLobby}>
         {t("Quit")}
       </button>
     </div>
+  );
+}
+
+/**
+ * Against the AI, once the game is over for the player (a BO3: the match decided): "Rematch" plays the same game again
+ * (same decks, same AI level; a new match for a BO3), "Change the deck" chooses another deck of the player, legal in the
+ * game's format, against the same opponents. Nothing online (the room has its own) or in the tutorial.
+ */
+function PlayAgain() {
+  const setup = useGame((s) => (s.online ? null : s.localSetup));
+  const rematch = useGame((s) => s.rematch);
+  const changeDeck = useGame((s) => s.changeDeck);
+  const decks = useAllDecks();
+  const t = useT();
+  const [picking, setPicking] = useState(false);
+  if (!setup) return null;
+  // The deck played, if it is one of the lists (the picker marks it).
+  const played = JSON.stringify(setup.player.main);
+  const current = decks.find((d) => JSON.stringify(d.main) === played)?.id ?? "";
+  const choose = (id: string) => {
+    const d = decks.find((x) => x.id === id);
+    if (!d) return;
+    setPicking(false);
+    changeDeck({
+      main: d.main,
+      ...(d.sideboard?.length ? { sideboard: d.sideboard } : {}),
+      ...(setup.format === "commander" ? { commander: d.commander ?? [] } : {}),
+    });
+  };
+  return (
+    <>
+      <button type="button" className="btn primary" data-testid="rematch" onClick={rematch}>
+        {t("Rematch")}
+      </button>
+      <button type="button" className="btn" data-testid="change-deck" onClick={() => setPicking(true)}>
+        {t("Change the deck")}
+      </button>
+      {/* Above the result window and the banner (whose transform would hold a fixed window inside it). */}
+      {picking &&
+        createPortal(
+          <Dialog
+            title={t("Your deck")}
+            className="wide deck-picker"
+            backdropClassName="full"
+            testId="deck-picker"
+            onClose={() => setPicking(false)}
+          >
+            <p className="hint">{t("A new game against the same opponents starts with the deck you choose.")}</p>
+            <DeckChoice
+              label={t("Your deck")}
+              value={current}
+              format={setup.format}
+              showLabel={false}
+              editable={false}
+              onChange={choose}
+            />
+          </Dialog>,
+          document.body,
+        )}
+    </>
   );
 }
 
@@ -1037,6 +1102,7 @@ function GameOver({ view }: { view: GameView }) {
   const localMatch = useGame((s) => s.localMatch);
   const replay = useGame((s) => !!s.replay);
   const nextGame = useGame((s) => s.nextGame);
+  const playAgain = useGame((s) => !s.online && !!s.localSetup);
   const t = useT();
   // The window set aside to look at the final battlefield (a bar at the top brings it back).
   const [viewing, setViewing] = useState(false);
@@ -1161,10 +1227,12 @@ function GameOver({ view }: { view: GameView }) {
             {t("Change the deck")}
           </button>
         )}
+        {/* Against the AI: the same game again, or another deck against the same opponents. */}
+        {!between && <PlayAgain />}
         <button type="button" className="btn ghost" onClick={() => setViewing(true)}>
           {t("View the battlefield")}
         </button>
-        <button type="button" className={`btn ${online ? "" : "primary"}`} onClick={backToLobby}>
+        <button type="button" className={`btn ${online || (playAgain && !between) ? "" : "primary"}`} onClick={backToLobby}>
           {online ? t("Quit") : t("Back to menu")}
         </button>
       </div>

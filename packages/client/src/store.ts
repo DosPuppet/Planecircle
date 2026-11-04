@@ -62,7 +62,7 @@ import { fastMode } from "./fast";
 import { describeEvents, type Lang, type LogLine, literal, localizeText } from "./i18n";
 import { boardPick, togglePick } from "./prompts/boardChoice";
 import type { FromWorker, Sandbox, ScenarioSpec } from "./protocol";
-import { clearSavedGame, loadSavedGame, SaveWriter } from "./savedGame";
+import { clearSavedGame, type LocalSeatDeck, type LocalSetup, loadSavedGame, SaveWriter } from "./savedGame";
 import { scenarioCards } from "./scenario";
 import { LocalSession, RemoteSession, ReplaySession, type Session } from "./session";
 import { setTextLang, t, textIn } from "./translate";
@@ -343,9 +343,15 @@ interface Store {
     commander?: { player: DeckEntries; ai: DeckEntries[] },
     /** Sideboards of the player and of each AI, outside the game (North Wind Avatar); a match uses its own. */
     sides?: { player?: DeckEntries; ai?: DeckEntries[] },
+    /** Format of the game (absent: that of the match, otherwise Standard; Commander when `commander` is given). */
+    format?: Format,
   ): void;
   /** Match against the AI in progress (BO3). */
   localMatch: LocalMatch | null;
+  /** The game against the AI as it was started (null: tutorial, online, replay): rematch, another deck. */
+  localSetup: (LocalSetup & { sandbox?: Sandbox }) | null;
+  /** Against the AI: the same game again, with another deck of the player (a new match for a BO3). */
+  changeDeck(deck: LocalSeatDeck): void;
   /** Next game of a match: chosen deck and sideboard (against the AI: restart; online: sent to the server). */
   nextGame(main: DeckEntries, sideboard: DeckEntries): void;
   /** Tutorial: staged game. */
@@ -376,6 +382,7 @@ interface Store {
   /** Page opening: resumes this page's online game, otherwise the saved local game. */
   resumeAtStartup(): void;
   leaveRoom(): void;
+  /** Online: offers the rematch to the room; against the AI: the same game again (a new match for a BO3). */
   rematch(): void;
   receiveOnline(msg: ServerMessage): void;
   backToLobby(): void;
@@ -1143,6 +1150,22 @@ export const useGame = create<Store>((set, get) => {
     get().session?.send({ type: "settings", settings });
   };
 
+  /** Starts a game against the AI again as it was set up (`localSetup`): rematch, or another deck of the player. */
+  function playSetup(setup: LocalSetup & { sandbox?: Sandbox }): void {
+    const { player, ai, aiLevel, format, bestOf, sandbox } = setup;
+    const commander = format === "commander";
+    get().startGame(
+      player.main,
+      ai.map((a) => a.main),
+      sandbox,
+      aiLevel,
+      bestOf ? { bestOf, sideboard: player.sideboard ?? [], format } : undefined,
+      commander ? { player: player.commander ?? [], ai: ai.map((a) => a.commander ?? []) } : undefined,
+      { player: player.sideboard, ai: ai.map((a) => a.sideboard ?? []) },
+      format,
+    );
+  }
+
   /** Starts a game against the AI in a new worker. */
   function startLocal(
     playerDeck: DeckEntries,
@@ -1159,8 +1182,9 @@ export const useGame = create<Store>((set, get) => {
     // Save for the resume when the page is reopened (not for the sandbox, which is not recorded). The match is noted as
     // it was at the start of the game: the game counts when it ends, after a resume too.
     stopSaving();
-    const match = get().localMatch;
-    saver = sandbox ? null : new SaveWriter(() => ({ aiLevel, match, log: get().log }));
+    // The sandbox (development) is not recorded; the setup is saved with the game, for a rematch after a resume.
+    const { localMatch: match, localSetup: setup } = get();
+    saver = sandbox ? null : new SaveWriter(() => ({ aiLevel, match, ...(setup ? { setup } : {}), log: get().log }));
     const session = new LocalSession((m) => get().receive(m));
     const settings = { ...get().settings, passUntilTurn: null };
     set({ screen: "game", session, view: null, log: [], casting: null, attackers: [], blocks: {}, selection: [], settings });
@@ -1265,8 +1289,25 @@ export const useGame = create<Store>((set, get) => {
       }
     },
 
-    startGame(playerDeck, aiDecks, sandbox, aiLevel, match, commander, sides) {
+    startGame(playerDeck, aiDecks, sandbox, aiLevel, match, commander, sides, format) {
       get().session?.close();
+      // Noted as given, for a rematch or another deck against the same opponents.
+      const localSetup: LocalSetup & { sandbox?: Sandbox } = {
+        player: {
+          main: playerDeck,
+          ...((match?.sideboard ?? sides?.player)?.length ? { sideboard: match?.sideboard ?? sides?.player } : {}),
+          ...(commander ? { commander: commander.player } : {}),
+        },
+        ai: aiDecks.map((main, i) => ({
+          main,
+          ...(sides?.ai?.[i]?.length ? { sideboard: sides.ai[i] } : {}),
+          ...(commander ? { commander: commander.ai[i] ?? [] } : {}),
+        })),
+        ...(aiLevel ? { aiLevel } : {}),
+        format: commander ? "commander" : (format ?? match?.format ?? "standard"),
+        ...(match && aiDecks.length === 1 ? { bestOf: 3 as const } : {}),
+        ...(sandbox ? { sandbox } : {}),
+      };
       const localMatch: LocalMatch | null =
         match && aiDecks.length === 1
           ? {
@@ -1282,7 +1323,7 @@ export const useGame = create<Store>((set, get) => {
               ...(match.format && match.format !== "standard" ? { format: match.format } : {}),
             }
           : null;
-      set({ online: null, tutorialGame: false, replay: null, localMatch });
+      set({ online: null, tutorialGame: false, replay: null, localMatch, localSetup });
       if (commander) {
         // Commander: each deck starts with its commander (worker: `commanders`, cards at the top of the deck).
         const size = (e: DeckEntries) => e.reduce((n, [k]) => n + k, 0);
@@ -1323,6 +1364,12 @@ export const useGame = create<Store>((set, get) => {
     },
 
     localMatch: null,
+    localSetup: null,
+    changeDeck(deck) {
+      const setup = get().localSetup;
+      if (!get().online && setup) playSetup({ ...setup, player: deck });
+    },
+
     startScenario(scenario) {
       stopSaving();
       get().session?.close();
@@ -1335,6 +1382,7 @@ export const useGame = create<Store>((set, get) => {
         tutorialGame: true,
         replay: null,
         localMatch: null,
+        localSetup: null,
         online: null,
         session,
         view: null,
@@ -1443,7 +1491,9 @@ export const useGame = create<Store>((set, get) => {
 
     rematch() {
       const session = get().session;
-      if (session instanceof RemoteSession) session.raw({ type: "rematch" });
+      if (session instanceof RemoteSession) return session.raw({ type: "rematch" });
+      const setup = get().localSetup;
+      if (!get().online && setup) playSetup(setup);
     },
 
     receiveOnline(m) {
@@ -1804,7 +1854,12 @@ export const useGame = create<Store>((set, get) => {
       }
       get().session?.close();
       preloadSounds();
-      saver = new SaveWriter(() => ({ aiLevel: saved.aiLevel, match: saved.match, log: get().log }));
+      saver = new SaveWriter(() => ({
+        aiLevel: saved.aiLevel,
+        match: saved.match,
+        ...(saved.setup ? { setup: saved.setup } : {}),
+        log: get().log,
+      }));
       saver.start(saved.record);
       const session = new LocalSession((m) => get().receive(m));
       const settings = { ...get().settings, passUntilTurn: null };
@@ -1818,6 +1873,7 @@ export const useGame = create<Store>((set, get) => {
         tutorialGame: false,
         replay: null,
         localMatch: saved.match,
+        localSetup: saved.setup ?? null,
         view: null,
         log: [...log, { id: -(log.length + 1), text: t("Game resumed."), kind: "info" }],
         casting: null,

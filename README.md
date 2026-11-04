@@ -114,6 +114,8 @@ npm install
 npm run dev          # http://localhost:5173
 ```
 
+**Against the AI** (home screen): your deck, one to three AI opponents and their decks, the AI level, the format. When the game is over, "Rematch" plays it again (same decks, same level; after a BO3, a new match) and "Change the deck" starts it with another of your decks, legal in the game's format, against the same opponents. In multiplayer, a player who is eliminated gets both at once, without watching the end of the game.
+
 ### Playing online (2 to 4 players)
 
 - **In development:** `npm run server` (game server, port 8787) and `npm run dev`. Open two tabs, then "Against a player": one creates the game, the other joins with the code or the link.
@@ -176,7 +178,8 @@ Card images come from Scryfall (`cards.scryfall.io`). Some networks (company, sc
 | `npm run online-smoke [-- --base <url>]` | Online duel between two browsers: room, invitation link, rope, resume after reload, rematch (dev server by default, or `--base` toward a production server or nginx) |
 | `npx tsx tools/lobby-smoke.ts` | Online room: deck chosen in the room, ready states, another deck for the rematch, AI seat (`npm run server` and `npm run dev` running) |
 | `npm run proxy-smoke` | Image relay: Scryfall blocked (automatic switch to `/scry/`), "Images through the Planecircle server" checkbox (dev server running) |
-| `npm run bo3-smoke` | BO3 match against the AI: sideboard between games, loser starts, match outcome (dev server running) |
+| `npm run bo3-smoke` | BO3 match against the AI: sideboard between games, loser starts, match outcome, rematch (dev server running) |
+| `npx tsx tools/rematch-smoke.ts` | After a game against the AI: rematch, another deck from the picker, rematch after the page is reopened, eliminated player's banner at three players, Commander (dev server running) |
 | `npm run replay-smoke` | Replays: game against the AI exported, then reopened in the viewer (forward, back, end, point of view) (dev server running) |
 | `npm run mobile-smoke` | Emulated tablet and phone: hand, main button and fields on screen, long press, tap to raise a card, drawer, portrait (dev server running) |
 | `npm run battlefield-smoke` | Loaded boards (tokens, 2nd row, 4 players) put into play by the dev-mode sandbox: rows, token stacks, no cropped card (dev server running) |

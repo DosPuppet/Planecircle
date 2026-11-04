@@ -74,6 +74,7 @@ export function DeckChoice({
   onChange,
   format = "standard",
   showLabel = true,
+  editable = true,
 }: {
   label: string;
   value: string;
@@ -82,6 +83,8 @@ export function DeckChoice({
   format?: Format;
   /** The label above the list (not in the picker window, whose title it is). */
   showLabel?: boolean;
+  /** "Edit" / "View" opens the deck editor (not from a game that is over: the choice starts the next one). */
+  editable?: boolean;
 }) {
   const decks = useAllDecks();
   useRelayActive(); // deck art relayed if Scryfall is blocked
@@ -159,16 +162,18 @@ export function DeckChoice({
                   </div>
                 </div>
               </button>
-              <button
-                type="button"
-                className="btn small ghost deck-edit"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openDeckBuilder(d.id);
-                }}
-              >
-                {d.builtin ? t("View") : t("Edit")}
-              </button>
+              {editable && (
+                <button
+                  type="button"
+                  className="btn small ghost deck-edit"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    openDeckBuilder(d.id);
+                  }}
+                >
+                  {d.builtin ? t("View") : t("Edit")}
+                </button>
+              )}
             </div>
           );
         })}
@@ -336,6 +341,7 @@ export function Lobby() {
       bo3 && aiCount === 1 && !commander ? { bestOf: 3, sideboard: me.sideboard ?? [], format } : undefined,
       commander ? { player: me.commander ?? [], ai: them.map((d) => (d as DeckList).commander ?? []) } : undefined,
       { player: me.sideboard, ai: them.map((d) => (d as DeckList).sideboard ?? []) },
+      format,
     );
   return (
     <div className="lobby home" data-board={board}>

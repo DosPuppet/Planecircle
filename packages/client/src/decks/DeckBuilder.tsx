@@ -856,6 +856,7 @@ export function DeckBuilder() {
                 undefined,
                 isCommander ? { player: deck.commander ?? [], ai: [opponent.commander ?? []] } : undefined,
                 { player: deck.sideboard, ai: [opponent.sideboard ?? []] },
+                format,
               )
             }
           >
