@@ -673,8 +673,13 @@ export const RECORD_VERSION = 1;
  * - 214: an "activates an ability" trigger can watch another player's activations (`by`: Kai Winn) and its event player is
  *   the activating player; triggers caused by your life gain can trigger an additional time (`TriggerMod.on: "lifeGain"`,
  *   Dr. Beverly Crusher); the layers count differently named lands for a characteristic-defining P/T (Captain Pike).
+ * - 215: Star Trek's last cards: a destruction can be replaced (`event: "destroy"`: Dr. McCoy, Surly Surgeon removes the
+ *   +1/+1 counters and heals); "enters tapped and attacking" (Kira Nerys); "permanents can't phase in" (The City on the
+ *   Edge of Forever); "enters as a copy" with the copied permanent's counters (Dominion Saboteur); a card castable from
+ *   exile by its owner (Khan, Vengeful Heart); a granted flashback's own costs (Scotty's beam me up); game-long tallies
+ *   of spells cast and extra turns begun (First Contact, H.M.S. Bounty).
  */
-export const RULES_VERSION = 214;
+export const RULES_VERSION = 215;
 
 /** One checkpoint every N decisions (plus the last one of the game). */
 export const CHECKPOINT_EVERY = 25;

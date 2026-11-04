@@ -288,6 +288,8 @@ export type CastOption =
   | { kind: "warp"; cost: ManaCost; life?: number; fromGraveyard?: boolean }
   | { kind: "plot"; cost: ManaCost }
   | { kind: "foretell"; cost: ManaCost }
+  /** "You may cast this card from exile" (Khan, Vengeful Heart): its owner, for its mana cost. */
+  | { kind: "exile" }
   | { kind: "flash"; cost: ManaCost }
   | {
       kind: "alternative";
@@ -988,6 +990,11 @@ export interface ReplacementAbilityDef {
   counterKind?: string;
   /** Applies to the other permanents matching the filter (seen from the source's controller), not to the source. */
   affects?: ObjectFilter;
+  /**
+   * With `affects`: "instead it enters tapped and attacking" during a combat (Kira Nerys, Firebrand), attacking the
+   * defender of another of its controller's attackers (508.4).
+   */
+  entersAttacking?: boolean;
   label?: string;
 }
 
@@ -1041,7 +1048,9 @@ export interface EventReplacement {
     | "untap"
     | "payLife"
     | "connive"
-    | "explore";
+    | "explore"
+    /** `destroy`: a permanent would be destroyed (Dr. McCoy, Surly Surgeon: `instead.removeCountersAndHeal`). */
+    | "destroy";
   /** Source of the damage (filter seen from the controller: `controller: "you"` for "your sources"); mana: the tapped permanent. */
   source?: ObjectFilter;
   /**
@@ -1079,6 +1088,8 @@ export interface EventReplacement {
     exileFromLibrary?: boolean;
     may?: boolean;
     oneOfEach?: TokenSpec[];
+    /** Destruction: instead, all its counters of this kind are removed and its damage is healed (Dr. McCoy, Surly Surgeon). */
+    removeCountersAndHeal?: string;
   };
   /** Tokens: "those tokens plus a [N] token" (Quina: a Frog; Worldwalker Helm: a Map). */
   plus?: TokenSpec;
@@ -1307,6 +1318,8 @@ export interface PlayFromZone {
    * its mana cost.
    */
   flashback?: boolean;
+  /** With `flashback`: costs in addition to it (Scotty, Miracle Worker: beam me up, a creature returned to hand). */
+  extra?: AdditionalCost;
   /** A creature spell cast this way enters with N additional +1/+1 counters (Mikey & Don, Party Planners). */
   counters?: number;
   /** Sneak granted (Ninja Teen: "creature cards in your graveyard have sneak {3}{B}"): the card is
@@ -1383,6 +1396,8 @@ export interface PlayerStaticAbilityDef {
   cantAttack?: { of: PlayerId; subtype?: string };
   /** "You have hexproof"; a filter: only against these sources (Veil of Summer: blue and black). */
   hexproof?: boolean | ObjectFilter;
+  /** "Permanents can't phase in" (The City on the Edge of Forever's Human token, with `affects: "each"`). */
+  noPhasingIn?: boolean;
   /**
    * `true`: "you can't lose the game and your opponents can't win the game" (Herald of Eternal Dawn,
    * Angel's Grace); `"life"`: you don't lose the game for having 0 or less life (Marina Vendrell's

@@ -217,6 +217,8 @@ export const amount = {
   /** Converge: colors of mana spent to cast this spell. */
   colorsSpent: spent("colors"),
   plus: (...of: Amount[]): Amount => ({ kind: "sum", of }),
+  /** "This game": the spells you cast, the extra turns you began (`PlayerState.gameStats`). */
+  gameStat: (stat: "spellsCast" | "extraTurnsBegun"): Amount => ({ kind: "gameStat", stat }),
   neg: (of: Amount): Amount => ({ kind: "neg", of }),
   /** Integer division: "for each N". */
   per: (of: Amount, by: number): Amount => ({ kind: "div", of, by }),
@@ -1544,6 +1546,8 @@ export function entersWith(opts: {
   affects?: ObjectFilter;
   /** "This creature enters prepared." */
   prepared?: boolean;
+  /** With `affects`: "instead it enters tapped and attacking" (Kira Nerys, Firebrand). */
+  attacking?: boolean;
 }): ReplacementAbilityDef {
   return {
     kind: "replacement",
@@ -1553,6 +1557,7 @@ export function entersWith(opts: {
     counterKind: opts.counterKind,
     condition: opts.condition,
     affects: opts.affects,
+    ...(opts.attacking ? { entersAttacking: true, entersTapped: true } : {}),
     label: opts.label,
   };
 }

@@ -204,3 +204,27 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Approximations:** Brazen Bluff (the spell exiled like a counterspell that exiles), Dathon's counter (one of each
   kind), `docs/approximations.md`.
 - **Tests:** 9 rules tests ("Star Trek: unique cards").
+
+## Lot C2: the last unique cards ✅ (296 / 296, rules 215)
+
+- **Cards (12):** The City on the Edge of Forever, Dominion Saboteur, Dr. McCoy, Surly Surgeon, First Contact, H.M.S.
+  Bounty, Unlikely Timeship, The Holodeck, Khan, Vengeful Heart, Kira Nerys, Firebrand, Peace in Our Time, Q, Stacking the
+  Deck, Scotty, Miracle Worker, Vulcan Mind-Meld.
+- **Engine:**
+  - a destruction replacement (`eventReplacement` event `destroy`, `instead.removeCountersAndHeal`: Dr. McCoy, Surly
+    Surgeon), applied by `destroy` (an effect or the state-based actions) before regeneration;
+  - "instead it enters tapped and attacking" (`entersWith({ affects, attacking })`, `entersAttacking`: Kira Nerys);
+  - "permanents can't phase in" (player static `noPhasingIn`, `affects: "each"`, read by `phaseIn`: the City's Human);
+  - "enters as a copy … with additional counters equal to the same number and kinds of counters" (`chooseCopy` with
+    `copyCounters`: Dominion Saboteur);
+  - "you may cast this card from exile" (cast option `exile`: Khan, Vengeful Heart);
+  - a granted flashback with costs of its own (`PlayFromZone.extra`, read by `additionalCostOf`: Scotty grants beam me
+    up, whose creature returned can't be Scotty);
+  - game-long tallies (`PlayerState.gameStats`: spells cast, extra turns begun; `amount.gameStat`: First Contact,
+    H.M.S. Bounty).
+- **Forms:** Peace in Our Time's "they can't attack this turn" is a player effect "only creatures that match nothing
+  can attack"; Vulcan Mind-Meld's opponent exiles your card face down under their control (`MoveSpec.controller`: they
+  look at it) and may play it (`grantPlay` for the other players).
+- **Approximations** (`docs/approximations.md`): The Holodeck (not from outside the game), Q (an emblem linked to the
+  exiled card, the card from your hand exiled on resolution), Vulcan Mind-Meld (multiplayer), Kira Nerys (the defender).
+- **Tests:** 13 rules tests ("Star Trek: unique cards (engine)", "Star Trek: last unique cards").

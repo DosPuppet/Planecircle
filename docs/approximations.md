@@ -98,6 +98,10 @@ In the order they were added, set by set.
   - `rule` Combadge: "while you control another creature with a Communicator attached to it" reads "another equipped creature" (any Equipment).
   - `rule` Brazen Bluff: "that player may exile it" counters the spell and exiles it (a spell that can't be countered can't be exiled this way).
   - `rule` Dathon, His Heart Open: "choose a counter on target enchantment you control, put another counter of that kind on it" puts one counter of each kind it has (one kind on a Saga or a quest enchantment: the same).
+  - `rule` The Holodeck: only "from your graveyard"; "from outside the game" (the sideboard) is not done.
+  - `timing` Q, Stacking the Deck: the ability the exiled card gains is an emblem's (linked to that card), and "exile a card from your hand" is done as it resolves (it can be activated only with a card in hand).
+  - `rule` Vulcan Mind-Meld: with three or four players, each opponent (not only the targeted one) may play the card exiled from your library.
+  - `auto choice` Kira Nerys, Firebrand: a creature entering tapped and attacking attacks the defender of another of your attackers (508.4 lets its controller choose).
   - `rule` Beam me up is cast like flashback (the `flashback` cast option with the cost "return a creature you control to its owner's hand", `BEAM_ME_UP_RETURN`): an effect that would read "cast with flashback" would count it (no card of the catalog reads it).
 - **Reprints, "Unlimited" (`docs/extensions/reprints.md`):**
   - `timing` Gemstone Caverns: the card exiled from the hand is asked at the first check of the game (the first upkeep, before anyone has priority) rather than before the game begins (PLAN-M M11c; suggestion: the nonland card of lowest mana value);

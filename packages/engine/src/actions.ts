@@ -611,6 +611,17 @@ export function destroy(s: GameState, id: ObjectId, noRegenerate = false, by?: P
     changeCounters(s, o, "shield", -1);
     return false;
   }
+  // "If [it] would be destroyed, instead remove all [+1/+1] counters from it and all damage already dealt to it is
+  // healed" (Dr. McCoy, Surly Surgeon): neither tapped nor removed from combat.
+  const heal = eventReplacements(s, "destroy").find((a) => a.r.instead?.removeCountersAndHeal && recipientMatches(s, a, id));
+  const kind = heal?.r.instead?.removeCountersAndHeal;
+  if (kind) {
+    if ((o.counters[kind] ?? 0) > 0) changeCounters(s, o, kind, -(o.counters[kind] ?? 0));
+    o.damage = 0;
+    o.deathtouched = false;
+    bump(s);
+    return false;
+  }
   // Regeneration (701.19c): the destruction is replaced; the permanent is tapped, removed from combat and its damage
   // is removed.
   if (o.regenShields && !noRegenerate) {
@@ -690,6 +701,8 @@ export function phaseOut(s: GameState, id: ObjectId): void {
 
 /** 502.1: at the start of the untap step, that player's phased-out permanents phase in. */
 export function phaseIn(s: GameState, player: PlayerId): void {
+  // "Permanents can't phase in" (The City on the Edge of Forever).
+  if (playerStatic(s, player, "noPhasingIn")) return;
   let changed = false;
   for (const p of s.playerOrder) {
     const pl = s.players[p];

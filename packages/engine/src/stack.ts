@@ -1892,6 +1892,8 @@ function baseCastTerms(s: GameState, player: PlayerId, card: ObjectId): CastTerm
       };
     // Tinybones: opponents' cards exiled with a stash counter, during your turn.
     if (stashPlayable(s, player, o)) return { source: "exile", anyMana: true };
+    // Khan, Vengeful Heart: "you may cast this card from exile".
+    if (o.owner === player && castOption(d, "exile")) return { source: "exile" };
   }
   return null;
 }
@@ -1972,7 +1974,7 @@ export function additionalOptions(
   };
   sacrifice?: { count: number; options: ObjectId[]; orPay?: ManaCost; orPayAffordable?: boolean };
 } | null {
-  let add = additionalCostOf(d, flashback);
+  let add = additionalCostOf(s, player, card, d, flashback);
   // Wickerfolk Indomitable: additional sacrifice when it is cast from the graveyard.
   const gy = s.objects[card]?.zone === "graveyard" ? castOption(d, "graveyard") : undefined;
   if (gy?.sacrifice) add = { ...add, sacrifice: { filter: gy.sacrifice, count: 1 } };
@@ -2040,9 +2042,23 @@ export function withModeCost(d: CardDef, mode: ModeDef | undefined): CardDef {
   return extra ? { ...d, additionalCost: { ...d.additionalCost, ...extra } } : d;
 }
 
-/** Additional costs of the spell, and those of flashback when it is cast that way (Twinned Vision, Group Project). */
-function additionalCostOf(d: CardDef, flashback: boolean): CardDef["additionalCost"] {
-  const extra = flashback ? castOption(d, "flashback")?.extra : undefined;
+/**
+ * Additional costs of the spell, and those of flashback when it is cast that way (Twinned Vision, Group Project), or of
+ * a granted flashback that has some (Scotty, Miracle Worker: beam me up, a creature returned to its owner's hand).
+ */
+function additionalCostOf(
+  s: GameState,
+  player: PlayerId,
+  card: ObjectId,
+  d: CardDef,
+  flashback: boolean,
+): CardDef["additionalCost"] {
+  const own = flashback ? castOption(d, "flashback") : undefined;
+  const extra = own
+    ? own.extra
+    : flashback
+      ? playFromRules(s, player, card, "graveyard", "spells").find((r) => r.flashback && r.extra)?.extra
+      : undefined;
   return extra ? { ...d.additionalCost, ...extra } : d.additionalCost;
 }
 
@@ -2054,7 +2070,7 @@ export function autoAdditional(
   flashback = false,
 ): { exile: ObjectId[]; bounce: ObjectId[]; tap: ObjectId[]; graveyard: ObjectId[] } | null {
   const out = { exile: [] as ObjectId[], bounce: [] as ObjectId[], tap: [] as ObjectId[], graveyard: [] as ObjectId[] };
-  const add = additionalCostOf(d, flashback);
+  const add = additionalCostOf(s, player, card, d, flashback);
   if (!add) return out;
   const used = new Set<ObjectId>();
   const mine = (f: ObjectFilter) =>
@@ -2207,7 +2223,7 @@ function beholdChoice(
   flashback: boolean,
 ): { ids: ObjectId[]; type?: string } {
   const chosen = picks?.behold;
-  const behold = additionalCostOf(d, flashback)?.behold;
+  const behold = additionalCostOf(s, player, card, d, flashback)?.behold;
   if (!behold) {
     if (chosen?.length) throw new RulesError(msg("This spell doesn't ask you to behold"));
     return { ids: [] };
@@ -2244,7 +2260,7 @@ const ADDITIONAL_SLOTS = { exile: "costExile", bounce: "costBounce", tap: "costT
  * chooses them; the suggestion is the automatic choice (`autoAdditional`).
  */
 export function additionalPicks(s: GameState, player: PlayerId, card: ObjectId, d: CardDef, flashback = false): CostPick[] {
-  const add = additionalCostOf(d, flashback);
+  const add = additionalCostOf(s, player, card, d, flashback);
   const auto = add ? autoAdditional(s, player, card, d, flashback) : null;
   if (!add || !auto) return [];
   const mine = (f: ObjectFilter) =>
@@ -2869,6 +2885,7 @@ export function castSpell(s: GameState, player: PlayerId, card: ObjectId, choice
   const spellsBefore = countTurnEvents(s, { event: "cast" }, player);
   if (caster) {
     caster.turnStats.spellsCast += 1;
+    caster.gameStats = { ...caster.gameStats, spellsCast: (caster.gameStats?.spellsCast ?? 0) + 1 };
     // Turn log: "legendary creature spell cast this turn", "spell cast from your hand".
     logTurnEvent(s, {
       e: "cast",
@@ -3815,7 +3832,7 @@ export function spellPicks(
       });
   }
   // Behold: a permanent or a card from the hand (or `count` of them), or nothing ("you may", or pay the extra cost).
-  const behold = additionalCostOf(d, flashback)?.behold;
+  const behold = additionalCostOf(s, player, card, d, flashback)?.behold;
   if (behold) {
     const all = beholdOptions(s, player, card, behold.filter, behold.exiled);
     // Celestial Reunion: the creature type first, then the creatures of that type.

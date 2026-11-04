@@ -713,8 +713,11 @@ function endStep(s: GameState): void {
     s.turn.active = extraTurn && extra ? extra : nextPlayer(s, s.turn.active);
     // A static may depend on it (Medomai the Ageless: "can't attack during extra turns").
     if (extraTurn !== !!s.turn.extra) bump(s);
-    if (extraTurn) s.turn.extra = true;
-    else delete s.turn.extra;
+    if (extraTurn) {
+      s.turn.extra = true;
+      const p = s.players[s.turn.active];
+      if (p) p.gameStats = { ...p.gameStats, extraTurnsBegun: (p.gameStats?.extraTurnsBegun ?? 0) + 1 };
+    } else delete s.turn.extra;
     // Ral Zarek: a player who must skip their turn skips it (one effect consumed per skipped turn).
     for (let guard = 0; guard < s.playerOrder.length && consumePlayerEffect(s, s.turn.active, "skips", "turn"); guard++) {
       emit({ type: "turnSkipped", player: s.turn.active });

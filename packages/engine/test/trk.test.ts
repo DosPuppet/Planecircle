@@ -1384,3 +1384,187 @@ describe("Star Trek: unique cards", () => {
     expect(namesIn(s, castNowOf(s)?.cards ?? [])).toEqual(["Burst Lightning"]);
   });
 });
+
+describe("Star Trek: unique cards (engine)", () => {
+  it("Dr. McCoy, Surly Surgeon: a creature of yours with a +1/+1 counter loses its counters instead of being destroyed", () => {
+    let s = scenario({
+      p1: { battlefield: [{ name: "Bear Cub", counters: { "+1/+1": 1 } }, "Dr. McCoy, Surly Surgeon"] },
+      p2: { battlefield: lands("Swamp", 4), hand: ["He's Dead, Jim"], library: lands("Swamp", 2) },
+      active: "p2",
+    });
+    const cub = idOf(s, "p1", "battlefield", "Bear Cub");
+    s = settle(cast(s, "p2", "He's Dead, Jim", { targets: { t: [cub] } }));
+    expect(idsOf(s, "p1", "battlefield", "Bear Cub")).toHaveLength(1);
+    expect(s.objects[cub]?.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("Dr. McCoy, Surly Surgeon: lethal damage is healed too", () => {
+    let s = scenario({
+      p1: { battlefield: [{ name: "Bear Cub", counters: { "+1/+1": 1 } }, "Dr. McCoy, Surly Surgeon"] },
+      p2: { battlefield: lands("Mountain", 2), hand: ["Lightning Strike"] },
+      active: "p2",
+    });
+    const cub = idOf(s, "p1", "battlefield", "Bear Cub");
+    s = settle(cast(s, "p2", "Lightning Strike", { targets: { t: [cub] } }));
+    expect(idsOf(s, "p1", "battlefield", "Bear Cub")).toHaveLength(1);
+    expect(s.objects[cub]?.damage).toBe(0);
+  });
+
+  it("Dominion Saboteur: enters as a nonlegendary copy with the copied permanent's counters", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Island", 5), hand: ["Dominion Saboteur"] },
+      p2: { battlefield: [{ name: "Jett Reno, Problem Solver", counters: { "+1/+1": 2, stun: 1 } }] },
+    });
+    const jett = idOf(s, "p2", "battlefield", "Jett Reno, Problem Solver");
+    s = settle(cast(s, "p1", "Dominion Saboteur"), (req) =>
+      req.type === "pick" && req.options.includes(jett) ? [jett] : undefined,
+    );
+    const copy = s.battlefield.find((id) => s.objects[id]?.controller === "p1" && nameOf(s, id) !== "Island") as string;
+    expect(chars(s, copy).name).toBe("Jett Reno, Problem Solver");
+    expect(chars(s, copy).supertypes).not.toContain("Legendary");
+    expect(s.objects[copy]?.counters).toMatchObject({ "+1/+1": 2, stun: 1 });
+  });
+
+  it("Khan, Vengeful Heart: may be cast from exile", () => {
+    const s = scenario({ p1: { battlefield: lands("Swamp", 4) } });
+    const t = scenario({ p1: { battlefield: lands("Swamp", 4), graveyard: ["Khan, Vengeful Heart"] } });
+    const khan = idOf(t, "p1", "graveyard", "Khan, Vengeful Heart");
+    t.objects[khan] = { ...(t.objects[khan] as NonNullable<S["objects"][string]>), zone: "exile" };
+    t.players.p1 = { ...(t.players.p1 as NonNullable<S["players"][string]>), graveyard: [] };
+    t.exile = [...t.exile, khan];
+    expect(castable(t, "p1", khan)).toBe(true);
+    expect(s).toBeDefined();
+  });
+
+  it("The City on the Edge of Forever: artifacts and creatures phase out and can't phase in while the Human remains", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Plains", 3), ...lands("Swamp", 2), "Bear Cub"], hand: ["The City on the Edge of Forever"] },
+    });
+    s = settle(cast(s, "p1", "The City on the Edge of Forever"));
+    expect(idsOf(s, "p1", "battlefield", "Bear Cub")).toHaveLength(0);
+    expect(s.battlefield.some((id) => nameOf(s, id) === "Human")).toBe(true);
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.number > 3 && x.turn.step === "main1"));
+    // Still phased out: the Human says "permanents can't phase in".
+    expect(idsOf(s, "p1", "battlefield", "Bear Cub")).toHaveLength(0);
+  });
+
+  it("Kira Nerys: a creature entering while you attack enters tapped and attacking, with +1/+1", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Island", 2), "Kira Nerys, Firebrand"],
+        hand: ["Cloistered Telepath"],
+        library: lands("Island", 3),
+      },
+    });
+    s = attack(s, [idOf(s, "p1", "battlefield", "Kira Nerys, Firebrand")]);
+    s = advanceUntil(s, (x) => x.pending?.kind === "priority" && x.pending.player === "p1" && x.turn.step === "declareAttackers");
+    s = settle(cast(s, "p1", "Cloistered Telepath"));
+    const telepath = idOf(s, "p1", "battlefield", "Cloistered Telepath");
+    expect(s.objects[telepath]?.tapped).toBe(true);
+    expect(s.combat?.attackers.map((a) => a.id)).toContain(telepath);
+    expect(chars(s, telepath).power).toBe(3);
+  });
+
+  it("First Contact: 2 life only if it's the first spell you've cast this game", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Forest", 2), hand: ["First Contact"], library: ["Bear Cub", "Opt", "Forest", "Island", "Swamp"] },
+    });
+    s = settle(cast(s, "p1", "First Contact"), (req, _p, cur) => pickNamed(cur, req, "Bear Cub"));
+    expect(namesIn(s, s.players.p1?.hand)).toEqual(["Bear Cub"]);
+    expect(s.players.p1?.life).toBe(22);
+    let t = scenario({
+      p1: { battlefield: [...lands("Forest", 2), "Island"], hand: ["Opt", "First Contact"], library: lands("Island", 6) },
+    });
+    t = settle(cast(t, "p1", "Opt"));
+    t = settle(cast(t, "p1", "First Contact"));
+    expect(t.players.p1?.life).toBe(20);
+  });
+
+  it("Peace in Our Time: a player who draws at the beginning of combat can't attack; twelve counters win", () => {
+    let s = scenario({ p1: { battlefield: ["Peace in Our Time", "Bear Cub"], library: lands("Forest", 3) } });
+    s = advanceUntil(s, (x) => x.turn.step === "beginCombat" && x.pending?.kind === "choice");
+    s = settle(s, (req) => (req.intent === "may" ? [1] : undefined));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Peace in Our Time")]?.counters.peace).toBe(1);
+    s = advanceUntil(s, (x) => x.pending?.kind === "declareAttackers" || x.turn.step === "main2");
+    if (s.pending?.kind === "declareAttackers") {
+      const cub = idOf(s, "p1", "battlefield", "Bear Cub");
+      expect(() => act(s, "p1", { type: "declareAttackers", attackers: [{ id: cub, defender: "p2" }] })).toThrow();
+    }
+    let t = scenario({
+      active: "p2",
+      p1: { battlefield: [{ name: "Peace in Our Time", counters: { peace: 12 } }], library: lands("Forest", 3) },
+    });
+    t = settle(advanceUntil(t, (x) => x.turn.active === "p1" && (x.turn.step === "upkeep" || !!x.over)));
+    expect(t.winner).toBe("p1");
+  });
+
+  it("H.M.S. Bounty: with a Whale, combat damage gives an extra turn, once a game", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [{ name: "H.M.S. Bounty, Unlikely Timeship", counters: { charge: 8 } }, "Cetacean Ops"],
+        library: lands("Island", 5),
+      },
+    });
+    const ship = idOf(s, "p1", "battlefield", "H.M.S. Bounty, Unlikely Timeship");
+    s = settleNoBlocks(attack(s, [ship]));
+    s = settle(advanceUntil(s, (x) => x.turn.step === "combatDamage" && x.stack.length === 0 && x.players.p1?.hand.length === 1));
+    expect(s.extraTurns ?? []).toContain("p1");
+  });
+});
+
+describe("Star Trek: last unique cards", () => {
+  it("Scotty: your instants and sorceries in your graveyard have beam me up during your main phase; Scotty can't be returned", () => {
+    const alone = scenario({
+      p1: { battlefield: [...lands("Mountain", 3), "Scotty, Miracle Worker"], graveyard: ["Burst Lightning"] },
+    });
+    expect(castable(alone, "p1", idOf(alone, "p1", "graveyard", "Burst Lightning"))).toBe(false);
+    let s = scenario({
+      p1: { battlefield: [...lands("Mountain", 3), "Scotty, Miracle Worker", "Bear Cub"], graveyard: ["Burst Lightning"] },
+    });
+    const bolt = idOf(s, "p1", "graveyard", "Burst Lightning");
+    expect(castable(s, "p1", bolt)).toBe(true);
+    s = settle(act(s, "p1", { type: "cast", card: bolt, targets: { t: ["p2"] } }));
+    expect(s.players.p2?.life).toBe(18);
+    expect(namesIn(s, s.players.p1?.hand)).toEqual(["Bear Cub"]);
+    expect(s.exile.some((id) => nameOf(s, id) === "Burst Lightning")).toBe(true);
+  });
+
+  it("Vulcan Mind-Meld: each player may play the cards they exiled", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Island", 1), hand: ["Vulcan Mind-Meld"], library: ["Bear Cub", "Island"] },
+      p2: { library: ["Opt", "Forest", "Swamp"] },
+    });
+    s = settle(cast(s, "p1", "Vulcan Mind-Meld", { targets: { p: ["p2"] } }));
+    const cub = s.exile.find((id) => nameOf(s, id) === "Bear Cub") as string;
+    const forest = s.exile.find((id) => nameOf(s, id) === "Forest") as string;
+    // Face down: only the opponent who exiled it looks at it, and may play it.
+    expect(s.objects[cub]?.exiledFaceDown).toEqual(["p2"]);
+    expect(s.objects[forest]?.exiledFaceDown).toEqual(["p1"]);
+    expect(legalActions(s, "p1").some((a) => a.type === "playLand" && a.card === forest)).toBe(true);
+  });
+
+  it("The Holodeck: once during each of your turns, a permanent card from your graveyard", () => {
+    const s = scenario({
+      p1: { battlefield: [...lands("Forest", 4), "The Holodeck"], graveyard: ["Bear Cub", "Llanowar Elves", "Opt"] },
+    });
+    const cub = idOf(s, "p1", "graveyard", "Bear Cub");
+    expect(castable(s, "p1", cub)).toBe(true);
+    expect(castable(s, "p1", idOf(s, "p1", "graveyard", "Opt"))).toBe(false);
+    const t = settle(act(s, "p1", { type: "cast", card: cub }));
+    expect(castable(t, "p1", idOf(t, "p1", "graveyard", "Llanowar Elves"))).toBe(false);
+  });
+
+  it("Q, Stacking the Deck: the exiled nonland card can be copied and cast by exiling a card from your hand", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Mountain", 6), hand: ["Q, Stacking the Deck", "Forest"], library: ["Burst Lightning"] },
+    });
+    s = settle(cast(s, "p1", "Q, Stacking the Deck"));
+    const exiled = s.exile.find((id) => nameOf(s, id) === "Burst Lightning") as string;
+    expect(exiled).toBeDefined();
+    const emblem = s.players.p1?.command.find((id) => s.objects[id]?.isToken) as string;
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === emblem);
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = untilCastNow(act(s, "p1", { type: "activate", source: emblem, ability: a.ability }));
+    expect(s.exile.some((id) => nameOf(s, id) === "Forest")).toBe(true);
+  });
+});

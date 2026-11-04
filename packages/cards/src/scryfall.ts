@@ -981,6 +981,7 @@ export const BEAM_ME_UP_RETURN = {
 const CAST_OPTION_ORDER: CastOption["kind"][] = [
   "flashback",
   "graveyard",
+  "exile",
   "mayhem",
   "madness",
   "warp",

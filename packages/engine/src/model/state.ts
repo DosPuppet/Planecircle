@@ -246,6 +246,8 @@ export interface PlayerState {
   /** Starting life total (conditions "above your starting life total"). */
   startingLife: number;
   turnStats: TurnStats;
+  /** What the player did this game ("the first spell you've cast this game"), read by the amount `gameStat`. */
+  gameStats?: { spellsCast?: number; extraTurnsBegun?: number };
   /**
    * Counters on the player (122.1). `poison`: poison counters (104.3d: 10 or more, the player loses); `rad`: rad
    * counters (Fallout: at the beginning of their precombat main phase, the player mills that many cards; for each

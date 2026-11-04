@@ -686,6 +686,8 @@ export function evalAmount(s: GameState, ctx: EffectContext, a: Amount): number 
     }
     case "speed":
       return s.players[ctx.controller]?.speed ?? 0;
+    case "gameStat":
+      return s.players[ctx.controller]?.gameStats?.[a.stat] ?? 0;
     case "refCount":
       return resolveRef(s, ctx, a.ref).length;
     case "manaSymbols": {

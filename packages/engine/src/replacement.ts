@@ -12,7 +12,15 @@
 import { gainLife } from "./actions";
 import { cardRule } from "./cardDef";
 import { cardRef } from "./choices";
-import { boardAmount, type EffectContext, evalAmount, type OpResult, runEffectWith, staticContext } from "./effects";
+import {
+  attackingDefender,
+  boardAmount,
+  type EffectContext,
+  evalAmount,
+  type OpResult,
+  runEffectWith,
+  staticContext,
+} from "./effects";
 import { collectEvents } from "./events";
 import { copiableExceptions, copiedDefId, mergeMods, textBoxOf } from "./layers";
 import { manaValue } from "./mana";
@@ -261,6 +269,10 @@ function collectEntering(
       const n = Math.max(0, evalAmount(s, ctx, e.counters.n));
       if (n > 0) out.counters = [...(out.counters ?? []), { kind: e.counters.kind, n }];
     }
+    // Dominion Saboteur: the counters of the copied permanent.
+    if (e.copyCounters && model)
+      for (const [kind, n] of Object.entries(s.objects[model]?.counters ?? {}))
+        if (n > 0) out.counters = [...(out.counters ?? []), { kind, n }];
     if (e.tapped) out.tapped = true;
     const card = diff.$copyCard?.[0];
     if (e.exile && card !== undefined) out.exileCopied = String(card);
@@ -686,7 +698,7 @@ export function applyEntersReplacements(s: GameState, o: GameObject, ctx: Enters
       s.version += 1;
     } else changeCounters(s, o, P1P1, 1, { by: o.controller });
   }
-  if (ctx.attacking && s.combat) s.combat.attackers.push({ id: o.id, defender: ctx.attacking, blockers: [], blocked: false });
+  let attacking = ctx.attacking;
   // What follows reads the effective definition: the one the permanent copies (707.9: a Clone of a planeswalker enters
   // with the loyalty of that planeswalker), otherwise its active face (714.3a: a Saga on the back face).
   const eff = s.defs[copiedDefId(s, o.id)];
@@ -715,6 +727,11 @@ export function applyEntersReplacements(s: GameState, o: GameObject, ctx: Enters
       // "As long as an opponent lost life this turn, …" (Vampire Socialite): seen from the source's controller.
       if (ab.condition && !checkCondition(s, ab.condition, src.controller, id)) continue;
       if (ab.entersTapped) o.tapped = true;
+      // Kira Nerys, Firebrand: "instead it enters tapped and attacking" (508.4).
+      if (ab.entersAttacking && s.combat && !attacking) {
+        o.tapped = true;
+        attacking = attackingDefender(s, o.controller) || undefined;
+      }
       if (ab.entersWithCounters !== undefined) {
         const n = amountAtEntry(s, ab.entersWithCounters, src, ctx, o);
         // Blue, Loyal Raptor: that many counters of each kind present on the source.
@@ -732,6 +749,8 @@ export function applyEntersReplacements(s: GameState, o: GameObject, ctx: Enters
     if (ab.entersWithCounters !== undefined)
       changeCounters(s, o, ab.counterKind ?? P1P1, amountAtEntry(s, ab.entersWithCounters, o, ctx), { by: o.controller });
   }
+  if (attacking && s.combat && !s.combat.attackers.some((a) => a.id === o.id))
+    s.combat.attackers.push({ id: o.id, defender: attacking, blockers: [], blocked: false });
   // The Wandering Minstrel: "lands you control enter untapped".
   if (o.tapped && eff?.types.includes("Land") && playerStatic(s, o.controller, "landsEnterUntapped")) o.tapped = false;
   // "Enters tapped": statics depend on it ("other tapped creatures you control have hexproof").

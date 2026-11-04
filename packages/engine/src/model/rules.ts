@@ -889,6 +889,11 @@ export type Amount =
   | { kind: "cardsIn"; zone: "hand" | "graveyard" | "library" }
   /** Your speed (0 if you have none). */
   | { kind: "speed" }
+  /**
+   * What you did this game (`PlayerState.gameStats`): spells cast (First Contact: "the first spell you've cast this
+   * game"), extra turns begun (H.M.S. Bounty: "if you haven't begun an extra turn this game").
+   */
+  | { kind: "gameStat"; stat: "spellsCast" | "extraTurnsBegun" }
   /** Number of designated objects (Luxurious Locomotive: the creatures that crewed it). */
   | { kind: "refCount"; ref: Ref }
   /** Unlocked doors among the Rooms the controller controls (Duskmourn). */

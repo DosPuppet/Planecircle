@@ -601,6 +601,8 @@ export type Effect =
       duration?: "endOfTurn";
       except?: LayerMods;
       counters?: { kind: string; n: Amount };
+      /** "With additional counters equal to the same number and kinds of counters the copied permanent has" (Dominion Saboteur). */
+      copyCounters?: boolean;
       tapped?: boolean;
       exile?: boolean;
     }
