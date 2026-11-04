@@ -162,6 +162,8 @@ describe("hidden information: face-down cards (708)", () => {
         }
         state = r.state;
         if (r.events.some((e) => e.type === "turnedFaceUp")) revealed = true;
+        // A card of the same name revealed (Visage of Dread: "target opponent reveals their hand"): known to p2.
+        if (r.events.some((e) => e.type === "reveal" && e.defIds.includes(DISGUISED.id))) revealed = true;
         if (Object.values(state.objects).some((o) => o.defId === DISGUISED.id && PUBLIC_ZONES.has(o.zone))) revealed = true;
         if (state.battlefield.some((id) => state.objects[id]?.faceDown)) faceDownSeen++;
         // 708.5: p2 taking control of a face-down permanent may look at it; the card is then known to it.

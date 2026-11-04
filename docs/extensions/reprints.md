@@ -331,3 +331,19 @@ its artwork (51 cards). Details in the plan's follow-up.
 
 - **Henry Wu, InGen Geneticist (REX):** the exploit he gives (`exploitAbility()`) fires an `exploit` action event when its sacrifice happens (702.110b); "whenever a creature you control exploits a non-Human creature" is Henry's own trigger (`when.exploits`, the exploited creature read from its last known information): gone before the exploit resolves, no draw. Test added; approximation removed; audit baseline entry removed.
 - **Hunting Velociraptor (REX):** granted prowl (`altCostAll.prowl`) compares the spell's creature types with those of the creatures that dealt combat damage to a player this turn (the turn log's `sourceSubtypes`). Test added (a Dinosaur Knight after a Knight's damage); approximation removed.
+
+## Stardates (SDS, with Star Trek, rules 215)
+
+- **Registry:** reprint set of TRK (`setRegistry.ts`), released on 2026-11-13; "legal for play in any format where a
+  card with the same name is permitted" (release notes): outside Standard, except the reprints of Standard cards (Loot,
+  Tatyova, Bristly Bill, Riku). 30 cards on Scryfall: 7 defined by the EDH pseudo-set are not imported (see the top of
+  this file), 6 others are already in the catalog (a printing each); 17 new cards. French text from older printings
+  (`tools/import-french.ts sds`), images in English.
+- **Cards (16):** Arcum Dagsson, Bruvac the Grandiloquent, Captain Sisay, Decree of Pain, Empress Galina, Ertai
+  Resurrected ("choose up to one": a mode without effect, no dilemma), Flare of Fortitude (an alternative cost, the
+  Flares' sacrifice), Jhoira, Weatherlight Captain, Minamo, School at Water's Edge, Mogis, God of Slaughter, Prosper,
+  Tome-Bound (a spell cast or a land played from exile), Rishkar, Peema Renegade, Sisay, Weatherlight Captain, Stella
+  Lee, Wild Card, Thada Adel, Acquisitor (searching the damaged player's library), Torbran, Thane of Red Fell.
+- **Left for later:** Sen Triplets (playing lands and casting spells from an opponent's hand).
+- **Approximation:** Mogis: devotion to black and red is the sum of each color's (a hybrid black-red symbol counts twice).
+- **Tests:** `sds.test.ts` (9); smoke test `ai/test/smoke/sds.test.ts`.

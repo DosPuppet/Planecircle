@@ -147,7 +147,6 @@
     "graveyardUpToX": "Mimeoplasm, Revered One — the asEnters loop links cards only through devour's stored ids",
     "ifAttachedTo": "Stolen Uniform — no \"attached to [ref]\" filter",
     "land": "Nicanzil, Current Conductor — an explore result qualifier",
-    "library": "Sphinx Ambassador — search `library`: the controller searches another player's library (the search event names it, PLAN-M M9a); to reuse for any \"search [that player]'s library\" (M10a's held search)",
     "linkEvidence": "Kylox's Voltstrider — the link must happen at payment, not on resolution",
     "manaOfSource": "Cursecloth Wrappings — CostDef: \"the embalm cost is equal to its mana cost\", an ability granted to a card in a graveyard, resolved by abilitiesOf (PLAN-M M10d); to reuse for any granted ability whose cost is the card's mana cost (unearth, encore, eternalize granted)",
     "maxCount": "Baron Helmut Zemo — a cap on copies cast",
@@ -197,7 +196,7 @@
   "turnFields": {},
   "engineCardLiterals": {},
   "ceilings": {
-    "Single-card values": 151,
+    "Single-card values": 150,
     "CardDef": 52,
     "GameObject": 52,
     "StackItem": 29,
@@ -356,6 +355,7 @@
     "Star Trek A2 (blue): the dilemma and creatureType values now serve several cards (The Caretaker, Hoshi Sato), and Nyota Uhura shares Talion's chosen number: Single-card values 155 → 152",
     "Star Trek A4 (red): a single-card value of another set now shared: Single-card values 152 → 151",
     "Star Trek C1: who activates the ability of an activateAbility trigger (TriggerSpec by, Kai Winn); life gain trigger doubling (TriggerMod on lifeGain, Dr. Beverly Crusher); two single-card values of other sets now shared: Single-card values 151 → 149, TriggerSpec (fields) 150 → 151",
-    "Star Trek C2: game-long tallies (PlayerState.gameStats, Amount gameStat: First Contact, H.M.S. Bounty), a granted flashback's own costs (PlayFromZone.extra: Scotty's beam me up), copying the copied permanent's counters (chooseCopy.copyCounters: Dominion Saboteur), casting a card from exile (CastOption exile: Khan, Vengeful Heart), the destroy replacement (Dr. McCoy, Surly Surgeon), enters tapped and attacking (Kira Nerys), permanents can't phase in (The City on the Edge of Forever): Single-card values 149 → 151, PlayerState 24 → 25, PlayFromZone 23 → 24, Effect (fields) 638 → 639, Amount 32 → 33, Amount (fields) 81 → 83, CastOption 10 → 11, CastOption (fields) 38 → 39"
+    "Star Trek C2: game-long tallies (PlayerState.gameStats, Amount gameStat: First Contact, H.M.S. Bounty), a granted flashback's own costs (PlayFromZone.extra: Scotty's beam me up), copying the copied permanent's counters (chooseCopy.copyCounters: Dominion Saboteur), casting a card from exile (CastOption exile: Khan, Vengeful Heart), the destroy replacement (Dr. McCoy, Surly Surgeon), enters tapped and attacking (Kira Nerys), permanents can't phase in (The City on the Edge of Forever): Single-card values 149 → 151, PlayerState 24 → 25, PlayFromZone 23 → 24, Effect (fields) 638 → 639, Amount 32 → 33, Amount (fields) 81 → 83, CastOption 10 → 11, CastOption (fields) 38 → 39",
+    "Stardates: a single-card value now shared: Single-card values 151 → 150"
   ]
 }

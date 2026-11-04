@@ -113,6 +113,8 @@ In the order they were added, set by set.
   - `rule` Ad Nauseam: the process repeats at most thirty times;
   - `rule` Painter's Servant: only permanents take the chosen color (not spells or cards in other zones);
   - `rule` Plague of Vermin: the rounds of payments ("repeat this process until no one pays life") stop after twenty rounds at most (a safety cap);
+- **Stardates (`docs/extensions/reprints.md`):**
+  - `rule` Mogis, God of Slaughter: devotion to black and red adds each color's devotion (a hybrid black-red mana symbol counts twice).
 - **Commander, EDH pseudo-set (`docs/extensions/edh.md`):**
   - `auto choice` Relic of Legends: the automatic payment only uses it once per ability;
   - `rule` Pandemonium: the target of the damage is chosen by Pandemonium's controller, not by the controller of the creature that enters (exact when it is the same person);

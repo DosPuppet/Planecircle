@@ -292,6 +292,7 @@ export const OWN_FILES = [
   "PZA",
   "WOT",
   "REX",
+  "SDS",
   "EDH",
 ];
 export const OTHER_SETS = (): string[] => SETS.map((s) => s.code).filter((c) => !OWN_FILES.includes(c));
