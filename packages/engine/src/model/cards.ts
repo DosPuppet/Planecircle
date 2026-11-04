@@ -1217,9 +1217,10 @@ export interface TriggerMod {
   /**
    * Only triggers caused by an event: `enter`, a permanent entering, matching `entering`;
    * `attack`, a creature attacking ("whenever … attacks", "… you attack with"); `dies`, a creature
-   * dying (The Masamune); `draw`, a card being drawn, by any player (Krang, the All-Powerful).
+   * dying (The Masamune); `draw`, a card being drawn, by any player (Krang, the All-Powerful); `lifeGain`, you gaining
+   * life (Dr. Beverly Crusher).
    */
-  on?: "enter" | "attack" | "dies" | "draw";
+  on?: "enter" | "attack" | "dies" | "draw" | "lifeGain";
   entering?: ObjectFilter;
   /**
    * Abilities concerned: those of matching permanents (by default, your permanents). `attached: "host"`: the

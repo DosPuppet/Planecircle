@@ -576,7 +576,13 @@ export type TriggerSpec =
   /** "Whenever you activate an ability that isn't a mana ability" (the object: the ability on the stack);
    * `source`: only that of a matching permanent (Elrond, Moon-Reader: "of a creature"); `targeting`: that targets a
    * matching object or player (Ertha Jo: "a creature or player"). */
-  | { on: "activateAbility"; source?: ObjectFilter; targeting?: Pick<TargetFilter, "objects" | "players"> };
+  | {
+      on: "activateAbility";
+      source?: ObjectFilter;
+      targeting?: Pick<TargetFilter, "objects" | "players">;
+      /** Who activates it: you (by default), an opponent (Kai Winn, Faithless Leader) or any player. */
+      by?: "you" | "opponent" | "any";
+    };
 
 /** Conditions ("intervening if" 603.4, "as long as"…). */
 export type Condition =

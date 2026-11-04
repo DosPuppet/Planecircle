@@ -186,3 +186,21 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Approximation:** Combadge reads "another creature with a Communicator attached" as "another equipped creature".
 - **Left for later:** The Holodeck (a permanent card from outside the game).
 - **Tests:** 10 rules tests ("Star Trek: colorless cards and lands").
+
+## Lot C1: unique cards ✅ (284 / 296, rules 214)
+
+- **Cards (11):** All Good Things..., Brazen Bluff, Dathon, His Heart Open, Dr. Beverly Crusher, Ensign Pavel Chekov,
+  Gwyndala, the Progeny, Kai Winn, Faithless Leader, Lwaxana Troi, Charming Guest, Nog, Ambitious Cadet, Sylvia Tilly,
+  Joy of Discovery, Xenobotanist.
+- **Engine:** an "activates an ability" trigger watches who activates it (`by`: you, an opponent or any player; its
+  event player is the activating player: Kai Winn); `TriggerMod.on: "lifeGain"` (a trigger caused by your life gain
+  triggers twice: Dr. Beverly Crusher); Lwaxana Troi grants her target "its triggered abilities trigger an additional
+  time" (`triggerMod` with `sources: { self: true }`) for as long as she remains tapped (`modifyWhileTapped`).
+- **Forms:** All Good Things...'s chapter IV compares, for each card type, the cards exiled with it and those of that
+  type (`amountGreater`); Nog's two transformations are permanent modifications (subtypes, base P/T, abilities);
+  Sylvia Tilly pays {1}, then exiles a card from her graveyard (asked only with a card there).
+- **Fix:** the face-up pile of Riddles in the Dark (HOB) is revealed (game log; the hidden-information audit took its
+  cards, named in the opponent's choice, for a leak).
+- **Approximations:** Brazen Bluff (the spell exiled like a counterspell that exiles), Dathon's counter (one of each
+  kind), `docs/approximations.md`.
+- **Tests:** 9 rules tests ("Star Trek: unique cards").

@@ -193,7 +193,7 @@
   "turnFields": {},
   "engineCardLiterals": {},
   "ceilings": {
-    "Single-card values": 151,
+    "Single-card values": 149,
     "CardDef": 52,
     "GameObject": 52,
     "StackItem": 29,
@@ -221,7 +221,7 @@
     "Effect": 140,
     "Effect (fields)": 638,
     "TriggerSpec": 41,
-    "TriggerSpec (fields)": 150,
+    "TriggerSpec (fields)": 151,
     "Condition": 46,
     "Condition (fields)": 87,
     "Amount": 32,
@@ -350,6 +350,7 @@
     "Cards seen in another player's hand (look, reveal, Duress family, Deep-Cavern Bat): field GameObject.knownTo, read by the view (PlayerView.knownHand): GameObject 51 → 52",
     "Star Trek socle: face a dilemma (turn log and action event \"dilemma\", ActivatedAbilityDef.modal for the modal activated abilities written one ability per mode: Phoenix Down, Insidious Fungus, both Jittes, Three Bowls of Porridge, Tea, Earl Grey, Hot), federation (aggregate property creatureType); the dilemma and creatureType values have one handled card each until the blue and black lots: \"can't attack alone\" only (BlockRule.notAlone \"attack\", Pet Sehlat; notAlone now serves two cards): ActivatedAbilityDef 20 → 21, Single-card values 152 → 155",
     "Star Trek A2 (blue): the dilemma and creatureType values now serve several cards (The Caretaker, Hoshi Sato), and Nyota Uhura shares Talion's chosen number: Single-card values 155 → 152",
-    "Star Trek A4 (red): a single-card value of another set now shared: Single-card values 152 → 151"
+    "Star Trek A4 (red): a single-card value of another set now shared: Single-card values 152 → 151",
+    "Star Trek C1: who activates the ability of an activateAbility trigger (TriggerSpec by, Kai Winn); life gain trigger doubling (TriggerMod on lifeGain, Dr. Beverly Crusher); two single-card values of other sets now shared: Single-card values 151 → 149, TriggerSpec (fields) 150 → 151"
   ]
 }

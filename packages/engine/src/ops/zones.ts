@@ -1782,6 +1782,9 @@ export const HANDLERS: OpHandlers = {
       const downNames = faceDown.map((id) => cardRefOf(s, id)).join(", ") || msg("no card");
       if (e.revealed && !e.opponentSeparates)
         emit({ type: "reveal", player: ctx.controller, defIds: top.map((id) => s.objects[id]?.defId ?? "") });
+      // The face-up pile is seen by everyone (Riddles in the Dark): its cards are revealed.
+      else if (!e.revealed && faceUp.length)
+        emit({ type: "reveal", player: ctx.controller, defIds: faceUp.map((id) => s.objects[id]?.defId ?? "") });
       return {
         ask: {
           player: chooser,

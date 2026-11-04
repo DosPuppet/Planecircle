@@ -6,7 +6,7 @@
 import { describe, expect, it } from "vitest";
 import { legalActions } from "../src/legal";
 import { chars } from "../src/state";
-import type { GameState } from "../src/types";
+import type { ChoiceRequest, GameState } from "../src/types";
 import {
   act,
   advanceUntil,
@@ -1246,5 +1246,141 @@ describe("Star Trek: colorless cards and lands", () => {
     );
     // Human, Pilot, Illusion, Officer: four.
     expect(Object.values(s.players.p1?.manaPool ?? {}).reduce((n, v) => n + v, 0)).toBe(4);
+  });
+});
+
+describe("Star Trek: unique cards", () => {
+  it("Dr. Beverly Crusher: an ability triggered by your life gain triggers twice (her own counter too)", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Plains", 1), "Dr. Beverly Crusher"], hand: ["Emergency Medical Hologram"] },
+    });
+    const crusher = idOf(s, "p1", "battlefield", "Dr. Beverly Crusher");
+    s = settle(cast(s, "p1", "Emergency Medical Hologram", { targets: { t: [crusher] } }), (req) =>
+      req.type === "pick" && req.options.includes(crusher) ? [crusher] : undefined,
+    );
+    // The Hologram's counter, then two for the life gained.
+    expect(s.objects[crusher]?.counters["+1/+1"]).toBe(3);
+  });
+
+  it("Lwaxana Troi: another creature's triggers trigger twice for as long as she stays tapped", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Mountain", 3), "Lwaxana Troi, Charming Guest", "Planetary Patrol"], hand: ["Mountain"] },
+    });
+    const lwaxana = idOf(s, "p1", "battlefield", "Lwaxana Troi, Charming Guest");
+    const patrol = idOf(s, "p1", "battlefield", "Planetary Patrol");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === lwaxana);
+    if (a?.type !== "activate") throw new Error("no ability");
+    s = settle(act(s, "p1", { type: "activate", source: lwaxana, ability: a.ability, targets: { t: [patrol] } }));
+    s = settle(act(s, "p1", { type: "playLand", card: idOf(s, "p1", "hand", "Mountain") }));
+    // Landfall twice: +2/+2.
+    expect(chars(s, patrol).power).toBe(4);
+  });
+
+  it("Kai Winn: an opponent who casts a spell with the chosen name loses 3 life", () => {
+    let s = scenario({
+      active: "p2",
+      p1: { battlefield: ["Kai Winn, Faithless Leader"] },
+      p2: { battlefield: lands("Forest", 2), hand: ["Bear Cub"] },
+    });
+    const kai = idOf(s, "p1", "battlefield", "Kai Winn, Faithless Leader");
+    s.objects[kai] = { ...(s.objects[kai] as NonNullable<S["objects"][string]>), chosen: { cardName: "Bear Cub" } };
+    s = settle(cast(s, "p2", "Bear Cub"));
+    expect(s.players.p2?.life).toBe(17);
+  });
+
+  it("All Good Things...: chapter IV gains 10 life only if the cards exiled with it share a card type", () => {
+    const run = (hand: string[]) => {
+      let s = scenario({
+        p1: {
+          battlefield: [...lands("Forest", 3), ...lands("Island", 2)],
+          hand: ["All Good Things...", ...hand],
+          library: lands("Island", 12),
+        },
+      });
+      // Each chapter I to III exiles the next card of `hand`.
+      const answer = (req: ChoiceRequest, _p: string, cur: S) =>
+        req.type === "pick" && req.intent !== "triggerMode"
+          ? req.options.filter((o) => hand.includes(nameOf(cur, o) ?? "")).slice(0, 1)
+          : undefined;
+      s = settle(cast(s, "p1", "All Good Things..."), answer);
+      for (let t = 0; t < 3; t++)
+        s = settle(
+          advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.step === "main1" && x.stack.length > 0),
+          answer,
+        );
+      return s.players.p1?.life;
+    };
+    expect(run(["Opt", "Think Twice", "Cancel"])).toBe(30);
+    expect(run(["Opt", "Bear Cub", "Cancel"])).toBe(20);
+  });
+
+  it("Nog: a Rogue becomes a 3/4 Ferengi Scout, then a Scout becomes a Ferengi Officer", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Forest", 4), "Nog, Ambitious Cadet"] } });
+    const nog = idOf(s, "p1", "battlefield", "Nog, Ambitious Cadet");
+    const activate = (cur: S, label: string) => {
+      const a = legalActions(cur, "p1").find((x) => x.type === "activate" && x.source === nog && x.label?.includes(label));
+      if (a?.type !== "activate") throw new Error(`no ability ${label}`);
+      return settle(act(cur, "p1", { type: "activate", source: nog, ability: a.ability }));
+    };
+    s = activate(s, "Rogue");
+    expect(chars(s, nog).subtypes).toEqual(expect.arrayContaining(["Ferengi", "Scout"]));
+    expect(chars(s, nog).power).toBe(3);
+    expect(chars(s, nog).toughness).toBe(4);
+    s = activate(s, "Officer");
+    expect(chars(s, nog).subtypes).toEqual(expect.arrayContaining(["Ferengi", "Officer"]));
+    expect(chars(s, nog).subtypes).not.toContain("Scout");
+    expect(chars(s, nog).power).toBe(3);
+  });
+
+  it("Ensign Pavel Chekov: each opponent exiles the top X, you may play one of their lands", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 3), "Plains"], hand: ["Ensign Pavel Chekov"] },
+      p2: { library: ["Opt", "Forest", "Swamp"] },
+    });
+    s = settle(cast(s, "p1", "Ensign Pavel Chekov"));
+    const forest = s.exile.find((id) => nameOf(s, id) === "Forest") as string;
+    expect(forest).toBeDefined();
+    expect(legalActions(s, "p1").some((a) => a.type === "playLand" && a.card === forest)).toBe(true);
+  });
+
+  it("Gwyndala: enters with a Neuroflux Heirloom attached", () => {
+    let s = scenario({ p1: { battlefield: lands("Island", 2), hand: ["Gwyndala, the Progeny"] } });
+    s = settle(cast(s, "p1", "Gwyndala, the Progeny"));
+    const gwyndala = idOf(s, "p1", "battlefield", "Gwyndala, the Progeny");
+    const heirloom = s.battlefield.find((id) => nameOf(s, id) === "Neuroflux Heirloom") as string;
+    expect(s.objects[heirloom]?.attachedTo).toBe(gwyndala);
+    expect(chars(s, gwyndala).power).toBe(2);
+  });
+
+  it("Sylvia Tilly: pay {1} and exile a card from your graveyard for a +1/+1 counter", () => {
+    let s = scenario({ p1: { battlefield: [...lands("Forest", 1), "Sylvia Tilly, Joy of Discovery"], graveyard: ["Opt"] } });
+    const sylvia = idOf(s, "p1", "battlefield", "Sylvia Tilly, Joy of Discovery");
+    s = settle(
+      advanceUntil(s, (x) => x.turn.step === "beginCombat" && x.stack.length > 0),
+      (req) => (req.intent === "may" ? [1] : req.type === "pick" && req.options.includes(sylvia) ? [sylvia] : undefined),
+    );
+    expect(s.objects[sylvia]?.counters["+1/+1"]).toBe(1);
+    expect(s.exile.some((id) => nameOf(s, id) === "Opt")).toBe(true);
+  });
+
+  it("Brazen Bluff: if the opponent doesn't exile their spell, you cast a noncreature spell for free", () => {
+    let s = scenario({
+      active: "p2",
+      p1: { battlefield: lands("Mountain", 2), hand: ["Brazen Bluff", "Burst Lightning"] },
+      p2: { battlefield: lands("Island", 1), hand: ["Opt"], library: lands("Island", 3) },
+    });
+    s = act(s, "p2", { type: "cast", card: idOf(s, "p2", "hand", "Opt") });
+    s = advanceUntil(s, (x) => x.pending?.kind === "priority" && x.pending.player === "p1");
+    s = cast(s, "p1", "Brazen Bluff", { targets: { t: [s.stack[0]?.id as string] } });
+    for (let i = 0; i < 20 && !castNowOf(s); i++) {
+      const p = s.pending;
+      if (p?.kind === "choice")
+        s = act(s, p.player, {
+          type: "choose",
+          values: p.player === "p2" && p.request.intent === "may" ? [0] : p.request.suggested,
+        });
+      else if (p?.kind === "priority") s = act(s, p.player, { type: "pass" });
+    }
+    expect(namesIn(s, castNowOf(s)?.cards ?? [])).toEqual(["Burst Lightning"]);
   });
 });

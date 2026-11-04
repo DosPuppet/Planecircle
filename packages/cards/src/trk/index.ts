@@ -6,6 +6,7 @@ import { BLUE } from "./blue";
 import { GREEN } from "./green";
 import { MULTI } from "./multi";
 import { RED } from "./red";
+import { UNIQUE } from "./unique";
 import { WHITE } from "./white";
 
 export const TRK_SCRIPTS: Record<string, CardScript> = {
@@ -16,4 +17,5 @@ export const TRK_SCRIPTS: Record<string, CardScript> = {
   ...GREEN,
   ...MULTI,
   ...ARTIFACTS,
+  ...UNIQUE,
 };

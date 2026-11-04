@@ -670,8 +670,11 @@ export const RECORD_VERSION = 1;
  *   Insidious Fungus, the Jittes, Three Bowls of Porridge), in the turn log and as an action event; beam me up (cast
  *   from the graveyard by returning a creature you control, then exiled) and "can't be beamed up"; the Star Trek
  *   creature types are creature types (Borg, Vulcan, Klingon…); a bare "Station" keyword is read.
+ * - 214: an "activates an ability" trigger can watch another player's activations (`by`: Kai Winn) and its event player is
+ *   the activating player; triggers caused by your life gain can trigger an additional time (`TriggerMod.on: "lifeGain"`,
+ *   Dr. Beverly Crusher); the layers count differently named lands for a characteristic-defining P/T (Captain Pike).
  */
-export const RULES_VERSION = 213;
+export const RULES_VERSION = 214;
 
 /** One checkpoint every N decisions (plus the last one of the game). */
 export const CHECKPOINT_EVERY = 25;

@@ -883,7 +883,7 @@ function matchTrigger(s: GameState, ev: RulesEvent, t: TriggerSpec, src: Source)
         ? { objectId: src.id, player: src.view.controller }
         : null;
     case "activateAbility": {
-      if (ev.e !== "activated" || ev.player !== me) return null;
+      if (ev.e !== "activated" || !whose(t.by ?? "you", ev.player, me)) return null;
       const item = s.stack.find((x) => x.id === ev.stackId);
       if (!item || item.copy) return null;
       if (t.source) {
@@ -902,7 +902,8 @@ function matchTrigger(s: GameState, ev: RulesEvent, t: TriggerSpec, src: Source)
           )
       )
         return null;
-      return { objectId: item.id, player: me };
+      // The activating player (Kai Winn: "that player loses 3 life").
+      return { objectId: item.id, player: ev.player };
     }
     case "explores": {
       if (ev.e !== "explore" || (t.land !== undefined && t.land !== ev.land)) return null;
@@ -1378,6 +1379,8 @@ function triggerDoublers(s: GameState, src: Source, ev: RulesEvent): number {
     if (m.on === "attack" && ev.e !== "attack" && ev.e !== "attackWith") return false;
     // Krang: "if a player drawing a card causes a triggered ability of a permanent you control to trigger".
     if (m.on === "draw" && ev.e !== "draw") return false;
+    // Dr. Beverly Crusher: "if you gaining life causes a triggered ability of a permanent you control to trigger".
+    if (m.on === "lifeGain" && !(ev.e === "lifeGain" && ev.player === player)) return false;
     if (m.entering && !(entered && s.objects[entered] && matchesObjectFilter(s, player, entered, m.entering, id))) return false;
     if (
       m.on === "dies" &&
