@@ -90,7 +90,16 @@ import {
   withChosen,
 } from "./targets";
 import { msg } from "./text";
-import { checkCondition, checkCrime, createDelayed, onceKey, pushInline, simultaneously } from "./triggers";
+import {
+  checkCondition,
+  checkCrime,
+  createDelayed,
+  faceDilemma,
+  isModalSpell,
+  onceKey,
+  pushInline,
+  simultaneously,
+} from "./triggers";
 import { activatedThisTurn, countTurnEvents, logTurnEvent, objectDidThisTurn } from "./turnlog";
 import type {
   AbilityCostMod,
@@ -2894,6 +2903,8 @@ export function castSpell(s: GameState, player: PlayerId, card: ObjectId, choice
     for (const n of [4, 8]) if (was < n && was + spent >= n) rulesEvent(s, { e: "expend", player, n });
   }
   announceTargets(s, stackId, player, targets);
+  // A modal spell's modes chosen as it's cast (601.2b): a dilemma faced.
+  if (item.cast?.modes && isModalSpell(d)) faceDilemma(s, player);
 }
 
 /**
@@ -4546,6 +4557,8 @@ export function activateAbility(s: GameState, player: PlayerId, source: ObjectId
   });
   rulesEvent(s, { e: "activated", player, stackId: item.id });
   announceTargets(s, item.id, player, targets);
+  // One mode of a modal activated ability (602.2b): a dilemma faced.
+  if (ab.modal) faceDilemma(s, player);
   // 605.1a / 605.3b: a mana ability doesn't use the stack; it resolves immediately.
   if (isManaAbility(ab)) resolveManaAbilityNow(s, item);
 }

@@ -64,6 +64,8 @@ export type RulesEvent =
   | { e: "cycled"; player: PlayerId; card: ObjectId; x: number }
   | { e: "exhaust"; player: PlayerId; source: ObjectId }
   | { e: "crime"; player: PlayerId }
+  /** The player faced a dilemma: they chose one or more modes for a spell or ability (Star Trek). */
+  | { e: "dilemma"; player: PlayerId }
   | { e: "plotted"; card: ObjectId }
   | { e: "attack"; attacker: ObjectId; defender: PlayerId }
   /** `excess`: excess damage (120.4a) dealt to a creature or a planeswalker. */

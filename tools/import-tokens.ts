@@ -36,6 +36,7 @@ const SETS = [
   "sos",
   "msh",
   "tmt",
+  "trk",
 ];
 // Every set of the registry (`cards/src/setRegistry.ts`) except FRA (no tokens on Scryfall), the reprints and the
 // Commander pseudo-set: a set added to the registry must take its place in this order of preference.
@@ -133,9 +134,19 @@ for (const set of SETS) {
   console.log(`t${set}: ${found.length} token(s)`);
 }
 
-// Tokens of the scripts that no Standard token set has: by exact name, in any set.
-const known = new Set(tokens.map((t) => t.name.toLowerCase()));
-const wanted = [...new Set(createdTokens(CARDS).map((c) => c.spec.name))].filter((n) => !known.has(n.toLowerCase())).sort();
+// Tokens of the scripts that no Standard token set has: by exact name, in any set. A name the Standard token sets
+// have, but not with the P/T and colors of a script's token (Star Trek's 3/3 colorless Illusion, the blue Illusions of
+// other cards), is searched too.
+const looks = (name: string, power: number | undefined, toughness: number | undefined, colors: readonly string[]) =>
+  `${name.toLowerCase()}|${power ?? ""}/${toughness ?? ""}|${[...colors].sort().join("")}`;
+const known = new Set(tokens.map((t) => looks(t.name, t.power, t.toughness, t.colors)));
+const wanted = [
+  ...new Set(
+    createdTokens(CARDS)
+      .filter(({ spec: t }) => !known.has(looks(t.name, t.power, t.toughness, t.colors)))
+      .map((c) => c.spec.name),
+  ),
+].sort();
 const profileOf = (t: TokenArt) => `${t.power}/${t.toughness}|${[...t.colors].sort().join("")}|${t.typeLine}`;
 const none: string[] = [];
 for (const name of wanted) {
@@ -146,8 +157,8 @@ for (const name of wanted) {
   if (!found.length)
     found = (await search(`!"${q}"`, "&unique=prints&order=released&dir=desc")).flatMap((t) => faces(t, true)).filter(exact);
   if (!found.length) none.push(name);
-  // One image per profile (P/T, colors, type line): the newest.
-  const profiles = new Set<string>();
+  // One image per profile (P/T, colors, type line): the newest, unless a Standard token set already has it.
+  const profiles = new Set<string>(tokens.filter(exact).map(profileOf));
   for (const t of found) {
     if (profiles.has(profileOf(t))) continue;
     profiles.add(profileOf(t));

@@ -321,7 +321,7 @@ describe("legality in Standard", () => {
 
   it('reprints (PLAN-G): none is legal in Standard, all are playable in "Unlimited", with no Commander-only card', () => {
     const reprints = SETS.filter((s) => s.reprint);
-    expect(reprints.map((s) => s.code)).toEqual(["SPG", "EOS", "WOT", "OTP", "FCA", "SOA", "PZA", "REX"]);
+    expect(reprints.map((s) => s.code)).toEqual(["SPG", "EOS", "WOT", "OTP", "FCA", "SOA", "PZA", "REX", "SDS"]);
     const codes = new Set(reprints.map((s) => s.code));
     const cards = Object.values(CARDS).filter((c) => !c.isToken && codes.has(c.set ?? ""));
     expect(cards.length).toBeGreaterThan(400);

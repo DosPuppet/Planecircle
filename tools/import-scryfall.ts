@@ -109,11 +109,15 @@ async function importSet(SET: string): Promise<void> {
   const OUT = join(DATA_DIR, `${SET}.json`);
   // Reprint set: only the selected numbers, without the excluded cards (PLAN-G).
   const reprint = SET_INFO.find((x) => x.code.toLowerCase() === SET)?.reprint;
+  // A card the Commander pseudo-set already defines (imported by name before this reprint set, Stardates' Sheoldred,
+  // the Apocalypse) keeps that definition, its French data and its original printing: the reprint's illustration
+  // stays in the printings table (`import-printings`).
+  const definedByName = reprint ? namesOfByNameSets() : new Set<string>();
   const kept = (c: ScryfallCard) => {
     if (!reprint) return true;
     const n = Number.parseInt(c.collector_number, 10);
     if (reprint.numbers && !reprint.numbers.some(([a, b]) => n >= a && n <= b)) return false;
-    return !EXCLUDED_REPRINTS[c.name];
+    return !EXCLUDED_REPRINTS[c.name] && !definedByName.has(c.name);
   };
   const en = (await search(`set:${SET} lang:en`)).filter(kept);
   const fr = await search(`set:${SET} lang:fr`);
@@ -137,6 +141,20 @@ async function importSet(SET: string): Promise<void> {
   const out = [...byName.values()];
   writeFileSync(OUT, `${JSON.stringify(out, null, 1)}\n`);
   console.log(`${SET}: ${out.length} cards (${fr.length} FR printings) written to ${OUT}`);
+}
+
+/** Names (full and first face) of the cards of the pseudo-sets imported by name (EDH). */
+function namesOfByNameSets(): Set<string> {
+  const out = new Set<string>();
+  for (const s of SET_INFO.filter((x) => x.byName)) {
+    const file = join(DATA_DIR, `${s.code.toLowerCase()}.json`);
+    if (!existsSync(file)) continue;
+    for (const c of JSON.parse(readFileSync(file, "utf8")) as { name: string }[]) {
+      out.add(c.name);
+      out.add(c.name.split(" // ")[0] as string);
+    }
+  }
+  return out;
 }
 
 /** Scryfall set types whose printing can serve as the default printing (no Secret Lair, no promo). */
@@ -262,6 +280,15 @@ async function importByName(SET: string): Promise<void> {
   if (missing.length || unsupported.length) process.exitCode = 1;
 }
 
+/**
+ * Standard legality of a printing. A set imported before its release (Star Trek, 2026-11): Scryfall marks its new cards
+ * "not_legal" in Standard until the release day but "legal" in `future` (the Standard to come): they count as legal.
+ */
+function standardLegality(c: ScryfallCard): string {
+  const standard = c.legalities.standard ?? "not_legal";
+  return standard === "not_legal" && c.legalities.future === "legal" ? "legal" : standard;
+}
+
 /** Data entry of a Scryfall printing (and of its French printing), or nothing for an unhandled layout. */
 function entryOf(c: ScryfallCard, f: ScryfallCard | undefined): Record<string, unknown> | undefined {
   if (!(SINGLE.has(c.layout) || MULTI.has(c.layout))) return undefined;
@@ -289,7 +316,7 @@ function entryOf(c: ScryfallCard, f: ScryfallCard | undefined): Record<string, u
     image: image.normal,
     artCrop: image.art_crop,
     // Only the formats in scope: to reimport at each rotation or ban announcement.
-    legalities: { standard: c.legalities.standard },
+    legalities: { standard: standardLegality(c) },
     // Saga, Class, Case, meld: the layout is used by the engine.
     layout: c.layout === "normal" || c.layout === "prepare" ? undefined : c.layout,
     meld:
@@ -349,7 +376,7 @@ function multiFace(
     producedMana: c.produced_mana,
     image: image.normal,
     artCrop: image.art_crop,
-    legalities: { standard: c.legalities.standard },
+    legalities: { standard: standardLegality(c) },
     faces: faces.map((x, i) => {
       const fx = f?.card_faces?.[i];
       return {

@@ -58,6 +58,7 @@
   "keyword": {
     "attacksDespiteDefender": "keyword rule, several cards",
     "cantAttack": "keyword rule, several cards",
+    "cantBeBeamedUp": "\"can't be beamed up\" restriction (Marooned, TRK: granted by its static to the enchanted permanent), read by the beam me up cost (BEAM_ME_UP_RETURN, cards/src/scryfall.ts); a single card for now",
     "cantBeSacrificed": "\"can't be sacrificed\" restriction (Zurgo, Thunder's Decree, TDM; Deadpool deck), read by sacrifice, its costs and its choices",
     "cantBeSuspected": "\"can't become suspected\" restriction (Airtight Alibi, MKM), read by fx.suspect; a single card for now",
     "cantBeTurnedFaceUp": "\"can't be turned face up\" restriction (Unable to Scream, DSK; Karlov Watchdog, MKM: granted by a static to your opponents' face-down permanents during your turn, PLAN-M M8b), read by the turn-face-up special action and by every effect that turns a permanent face up",
@@ -143,9 +144,7 @@
     "maxCount": "Baron Helmut Zemo — a cap on copies cast",
     "mayhem": "Norman Osborn // Green Goblin — granted mayhem (PlayFromZone.mayhem: \"each nonland card in your graveyard has mayhem\"); printed mayhem is a cast option since PLAN-M M5, which made this key visible",
     "minRemoved": "Way of the Mind Sculptor — a loyalty-paid threshold",
-    "modal": "Riku of Many Paths — ObjectFilter.modal was deleted in PLAN-S S1; the trigger keeps its own flag",
     "mustBlockAttacker": "Tolsimir, Midnight's Light: \"blocks that creature if able\" (the event's object, fixed on resolution; PLAN-H H3 merged mustBlockEventObject into mustBlockAttacker); family of combat requirements (BlockRule)",
-    "notAlone": "Toby, Beastie Befriender — a genuine attack/block restriction",
     "notControlledByYou": "Valgavoth, Terror Eater — controller:\"opponent\" reads the owner off the battlefield, which would wrongly exile Valgavoth-cast cards",
     "notSpellFromHand": "Heartwood Crafter — complement of ManaRestriction.spellFrom (abilities are allowed too); no combinator exists",
     "notStartingPlayer": "Gemstone Caverns — a unique leyline condition",
@@ -194,7 +193,7 @@
   "turnFields": {},
   "engineCardLiterals": {},
   "ceilings": {
-    "Single-card values": 152,
+    "Single-card values": 155,
     "CardDef": 52,
     "GameObject": 52,
     "StackItem": 29,
@@ -203,7 +202,7 @@
     "ObjectFilter": 65,
     "FilterCompare": 3,
     "CostDef": 33,
-    "ActivatedAbilityDef": 20,
+    "ActivatedAbilityDef": 21,
     "CastPermissionAbilityDef": 9,
     "PlayFromZone": 23,
     "LayerMods": 31,
@@ -348,6 +347,7 @@
     "PLAN-M M11a/b: CostDef.reveal ('you may reveal a [filter] card from your hand', the four reveal lands, a pay effect asked as it enters) 32 -> 33; counterOnOrCreate.store (the Army that got amass's counters: Goblin Plate Mail attaches to it) Effect (fields) 637 -> 638: CostDef 32 → 33, Effect (fields) 637 → 638",
     "PLAN-M M11c [rules 208]: GameState.offStack, the queue of actions outside the stack (an arrival outside a resolution that asks questions: a return from a linked exile with an Aura host among several, 'as it enters' effects, riot or a shock land; Gemstone Caverns' exile from the hand), run at the next check before priority as a resolution without the stack: GameState 38 → 39",
     "North Wind Avatar [rules 209]: the sideboard as the zone outside the game (400.11b; Zone \"sideboard\", PlayerState.sideboard, PlayerSetup.sideboard); pickFromZone zone \"sideboard\" is written by one card for now, the generic form that Extrapolate the Impossible and Turtles Forever can use (\"from outside the game\"): Single-card values 151 → 152, PlayerState 23 → 24",
-    "Cards seen in another player's hand (look, reveal, Duress family, Deep-Cavern Bat): field GameObject.knownTo, read by the view (PlayerView.knownHand): GameObject 51 → 52"
+    "Cards seen in another player's hand (look, reveal, Duress family, Deep-Cavern Bat): field GameObject.knownTo, read by the view (PlayerView.knownHand): GameObject 51 → 52",
+    "Star Trek socle: face a dilemma (turn log and action event \"dilemma\", ActivatedAbilityDef.modal for the modal activated abilities written one ability per mode: Phoenix Down, Insidious Fungus, both Jittes, Three Bowls of Porridge, Tea, Earl Grey, Hot), federation (aggregate property creatureType); the dilemma and creatureType values have one handled card each until the blue and black lots: \"can't attack alone\" only (BlockRule.notAlone \"attack\", Pet Sehlat; notAlone now serves two cards): ActivatedAbilityDef 20 → 21, Single-card values 152 → 155"
   ]
 }

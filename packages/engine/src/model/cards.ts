@@ -603,6 +603,11 @@ export interface ActivatedAbilityDef {
   targets: TargetSpec[];
   effects: Effect[];
   sorcerySpeed?: boolean;
+  /**
+   * One mode of a modal activated ability ("{cost}: Choose one —", 700.2), written as one ability per mode: activating
+   * it chooses a mode (a dilemma faced, Star Trek).
+   */
+  modal?: boolean;
   label?: string;
   /** "Activate this ability only once." */
   once?: boolean;
@@ -790,8 +795,8 @@ export interface BlockRule {
   /** Blocked by at least / at most N creatures. */
   minBlockers?: number;
   maxBlockers?: number;
-  /** Can't attack or block alone (Toby, Beastie Befriender). */
-  notAlone?: boolean;
+  /** Can't attack or block alone (Toby, Beastie Befriender); `"attack"`: can't attack alone only (Pet Sehlat). */
+  notAlone?: boolean | "attack";
   /**
    * Can't attack this player or their planeswalkers. In a script: `"you"` (Eriette of the Charmed Apple: "can't
    * attack you"), replaced by the source's controller when the static ability applies, or by the controller of

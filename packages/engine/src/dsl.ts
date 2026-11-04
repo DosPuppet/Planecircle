@@ -237,6 +237,8 @@ export const amount = {
   /** Domain: number of basic land types among your lands. */
   basicLandTypes: agg("distinct", "basicLandType", { filter: { types: ["Land"], controller: "you" } }),
   distinctSubtypes: (filter: ObjectFilter): Amount => agg("distinct", "subtype", { filter }),
+  /** Number of creature types among the matching permanents (a changeling has them all). */
+  creatureTypesAmong: (filter: ObjectFilter): Amount => agg("distinct", "creatureType", { filter }),
   v: (name: string): Amount => ({ kind: "var", name }),
   /** Card types among the cards in all graveyards (Tarmogoyf). */
   cardTypesInGraveyards: agg("distinct", "cardType", { zone: "graveyard", whose: "all" }),
@@ -811,6 +813,8 @@ export function activated(opts: {
   powerUp?: boolean;
   /** "Reveal the creature type you chose" (A Killer Among Us): its secret choice, by the player who made it. */
   revealChosen?: boolean;
+  /** One mode of a modal activated ability ("…: Choose one —"), written as one ability per mode (a dilemma faced). */
+  modal?: boolean;
   label?: string;
 }): ActivatedAbilityDef {
   return {
@@ -879,6 +883,7 @@ export function activated(opts: {
     fromHand: opts.fromHand,
     ...(opts.fromCommand ? { fromCommand: true } : {}),
     ...(opts.activators ? { activators: opts.activators } : {}),
+    ...(opts.modal ? { modal: true } : {}),
     label: opts.label,
   };
 }
@@ -1097,6 +1102,8 @@ export const cond = {
   }),
   /** "if you committed a crime this turn" */
   crime: turnAtLeast({ event: "crime", who: "you" }),
+  /** "If you faced a dilemma this turn" (Star Trek). */
+  facedDilemma: turnAtLeast({ event: "dilemma", who: "you" }),
   /** "if you cast a spell from your hand this turn" */
   handSpellThisTurn: turnAtLeast({ event: "cast", who: "you", fromZone: "hand" }),
   turnsTakenAtLeast: (n: number): Condition => ({ kind: "turnsTakenAtLeast", n }),
@@ -1360,6 +1367,8 @@ export const block = {
     label: n === 1 ? msg("Blocked by no more than one creature") : msg("Blocked by no more than {n} creatures", { n }),
   }),
   notAlone: { notAlone: true, label: msg("Can't attack or block alone") } as BlockRule,
+  /** "This creature can't attack alone." */
+  notAttackAlone: { notAlone: "attack", label: msg("Can't attack alone") } as BlockRule,
   /** Fear (702.36): can't be blocked except by artifact creatures and/or black creatures. */
   fear: { cantBeBlockedBy: { not: { anyOf: [{ types: ["Artifact"] }, { colors: ["B"] }] } }, label: msg("Fear") } as BlockRule,
   /** Intimidate (702.13): only by artifact creatures and/or creatures that share a color with it. */

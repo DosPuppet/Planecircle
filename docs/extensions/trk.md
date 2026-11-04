@@ -1,0 +1,82 @@
+# Star Trek (TRK, 296 cards)
+
+Mechanics and details of the lots.
+
+Set requested by the user on 2026-11-04, once its spoilers were complete on Scryfall, with its reprint set Stardates
+(SDS, `docs/extensions/reprints.md`). Released on 2026-11-13; Standard-legal (Wizards release notes). 311 cards on
+Scryfall (main set 1 to 326, the variants beyond), of which 15 already in the app (basic lands, shock lands): 296 new
+cards. The set follows the integration rules of CLAUDE.md (debt, R1, R7). Split: lot 0 (core and mechanics), then one
+sublot and one commit per color for lot A, then the unique cards.
+
+| Mechanic | Lot |
+|---|---|
+| Core: registry, data, tokens, mechanics (face a dilemma, beam me up, strange new worlds, federation, total power 8) | 0 |
+| Cards doable with the engine, by color | A1 to A7 |
+| Legendary and unique cards | C and following |
+
+The scripts are in `packages/cards/src/trk/`: `white`, `blue`, `black`, `red`, `green`, `multi` and `artifacts`
+(colorless and lands). The helpers and tokens are in `trk/common.ts` (on top of `eoe/common.ts`: Station, Spacecraft,
+Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages/ai/test/smoke/trk.test.ts`.
+
+## Before the release
+
+- **Legality:** Scryfall marks the new cards "not legal" in Standard until 2026-11-13, but "legal" in `future`: the
+  import counts them legal (`standardLegality`, `tools/import-scryfall.ts`), and the weekly legality check doesn't take
+  them for a rotation (`tools/check-legality.ts`).
+- **French:** no French printing on Scryfall yet: names, texts and images in English. Reimport after the release
+  (`npm run import-cards -- trk`, then `npm run import-printings`) and check the French names in the deck builder; the
+  ability labels are already translated (`cards/locales/fr/trk.json`).
+
+## Lot 0: core ✅ (rules 213)
+
+- **Registry:** `TRK` after FIN (`setRegistry.ts`, `mainMax` 326), its data (`data/trk.json`), its scripts, its French
+  catalog, its smoke test, its place in the nightly fuzz rotation (`ci.yml`); its tokens imported after the other sets
+  (`tools/import-tokens.ts`). The token import now also looks elsewhere for a script's token whose name the Standard
+  token sets have but not with its P/T and colors (Star Trek's 3/3 colorless Illusion displaced the blue Illusions of
+  other cards).
+- **Tokens (`trk/common.ts`):** Officer (1/1 red), Borg (1/1 colorless artifact creature), Romulan (2/2 black),
+  Klingon Warrior (2/1 red, haste), Illusion (3/3 colorless artifact creature), Worm (2/2 red and green, can't block),
+  Porthos, Murf, New Planet (Planet land, any color, created tapped), Neuroflux Heirloom (Equipment +1/+1, equip {2}).
+- **Creature types:** the 37 Star Trek types join the official list (`CREATURE_TYPES`, `names.ts`): Borg, Vulcan,
+  Klingon, Romulan, Ferengi, Officer, Android… (type-changing effects and changelings read them).
+- **Face a dilemma** (release notes): a player faces a dilemma as they choose one or more modes for a spell or ability:
+  a modal spell as it's cast (`isModalSpell`: "choose one / two / up to…", spree), a modal triggered ability as it's put
+  on the stack (603.3c), one of the modal activated abilities that the scripts write one ability per mode
+  (`ActivatedAbilityDef.modal`, `activated({ modal: true })`: Phoenix Down, Insidious Fungus, Umezawa's Jitte, Lost
+  Jitte, Three Bowls of Porridge, Tea, Earl Grey, Hot). One dilemma whatever the number of modes; none for a copy (its
+  modes are copied) nor without a mode chosen. It goes into the turn log and fires the action event `dilemma`
+  (`faceDilemma`, `triggers.ts`): `when.faceDilemma`, `cond.facedDilemma`, `DILEMMAS_THIS_TURN`.
+- **Beam me up:** read from the text ("Beam me up {cost}", `castOptionsOf`, `scryfall.ts`): the `flashback` cast option
+  for that cost, with the extra cost "return a creature you control to its owner's hand" (`BEAM_ME_UP_RETURN`, chosen by
+  the player); the card is exiled as it leaves the stack. "Can't be beamed up" is the restriction `cantBeBeamedUp`
+  (Marooned).
+- **Strange new worlds:** `STRANGE_NEW_WORLDS`, the number of differently named lands you control
+  (`amount.distinctNames`).
+- **Federation:** `FEDERATION`, the number of creature types among non-Borg creatures you control: the aggregate property
+  `creatureType` (`amount.creatureTypesAmong`; a changeling has every type, and is therefore a Borg, not counted).
+- **"Whenever you attack while creatures you control have total power 8 or greater":** `whenYouAttackWithPower8`,
+  `when.attackWith(1)` with a trigger condition (the total read as the attackers are declared, release notes; the
+  creatures that don't attack count).
+- **Station:** a bare "Station" keyword (without its reminder text: H.M.S. Bounty, Romulan Bird-of-Prey, Borg Cube,
+  U.S.S. Discovery) is read; the Spacecraft becomes a creature at its last threshold when it has a power and toughness.
+- **"Can't attack alone"** (Pet Sehlat): `block.notAttackAlone` (`BlockRule.notAlone: "attack"`); the AI's declaration
+  repair (`repairAttacks`) no longer sends alone a creature that can't attack alone (Toby's Beasts: an illegal random
+  AI decision of the strict fuzz).
+- **Fuzz:** a duel has 8,000 decisions per player (5,000 before): hundreds of Troubling Tribbles copying themselves at
+  each upkeep reach the cap on objects, and the game, which isn't stuck, ends at about 12,700 decisions.
+- **Tests:** 6 rules tests ("Star Trek: mechanics").
+
+## Sublot A1: white cards ✅ (45 / 296)
+
+- **Cards (42):** 70,000 Light-Years from Home, Andromedan Automatons, Antagonist Incorporator, Assembly Specialist, Brad
+  Boimler, Eager Ensign, Captain Benjamin Sisko, Captain Jean-Luc Picard, Command Decision, Command Subadjunct, Conquest
+  Mission, Deanna Troi, Psychic Counsel, DOT-7 Repair Squad, Emergency Medical Hologram, Excalbian Gamemaster, Federation
+  Field Medic, Federation Resupply, Free Borg Revolutionaries, Ghost of Illyria, Hologram Janeway, Malfunctioning
+  Holodeck, The Measure of a Man, Miles O'Brien, Transporter Ops, The Needs of the Many, Oberth-Class Starship, Pet
+  Sehlat, Picard, Leading by Example, Primary Unimatrix Adjunct, Pure Energy, Rutherford, Upgraded Ensign, Saavik, Stoic
+  Student, Set Phasers to . . ., Shields Up!, Shuttle Ace, Sulu, Space Swashbuckler, Tactical Officer, Test of
+  Conviction, There's Coffee in that Nebula, Troubling Tribbles, Una Chin-Riley, Number One, U.S.S. Enterprise-A, Free
+  Spirit, U.S.S. Excelsior, Cutting Edge, Vexing Drone.
+- **Left for later:** Dr. Beverly Crusher (life gain triggers twice), Dr. McCoy, Surly Surgeon (a destruction replaced
+  by removing +1/+1 counters and healing), Peace in Our Time ("that player can't attack this turn").
+- **Tests:** 13 rules tests ("Star Trek: white").

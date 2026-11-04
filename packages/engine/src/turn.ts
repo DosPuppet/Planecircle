@@ -966,7 +966,7 @@ function oneAttackerLegal(s: GameState, attacks: Attack[]): boolean {
   return true;
 }
 
-/** The lone creature of this declaration can't attack alone (Toby, Beastie Befriender). */
+/** The lone creature of this declaration can't attack alone (Toby, Beastie Befriender; Pet Sehlat). */
 function loneNotAlone(s: GameState, attacks: Attack[]): boolean {
   const lone = attacks.length === 1 ? attacks[0]?.id : undefined;
   return !!lone && chars(s, lone).blockRules.some((r) => r.notAlone);
@@ -1097,7 +1097,9 @@ export function forcedAttacks(s: GameState, player: PlayerId): Attack[] {
  * the best attack close to the wanted one; the others keep theirs, or attack another defender without a tax if
  * "only one creature can attack" (Mirri, Tomik) now forbids it, or stay home.
  */
-export function repairAttacks(s: GameState, player: PlayerId, attacks: Attack[]): Attack[] {
+export function repairAttacks(s: GameState, player: PlayerId, wanted: Attack[]): Attack[] {
+  // A lone creature that can't attack alone stays home.
+  const attacks = loneNotAlone(s, wanted) ? [] : wanted;
   if (!unmetAttackRequirement(s, player, attacks)) return attacks;
   const { best } = bestRequiredAttacks(s, player, attacks);
   const fixed = new Set(best.map((a) => a.id));
@@ -1232,9 +1234,10 @@ export function declareAttackers(s: GameState, player: PlayerId, declared: { id:
   const unmet = unmetAttackRequirement(s, player, attackers);
   if (unmet) throw new RulesError(unmet);
   // Toby, Beastie Befriender: "this token can't attack alone".
-  const alone = attackers.length === 1 ? attackers[0]?.id : undefined;
-  if (alone && chars(s, alone).blockRules.some((r) => r.notAlone))
+  if (loneNotAlone(s, attackers)) {
+    const alone = attackers[0]?.id as ObjectId;
     throw new RulesError(msg("{name} can't attack alone", { name: chars(s, alone).name }));
+  }
   // 508.1f: the attacking creatures become tapped, then (508.1h) the attack tax is paid (Archangel of Tithes: {1}
   // for each creature attacking a protected player or their planeswalkers); a creature sacrificed to pay it
   // (Eldrazi Spawn) leaves combat.
@@ -1392,7 +1395,7 @@ function blockShapeLegal(s: GameState, player: PlayerId, blocks: Block[]): boole
   for (const b of blocks) per.set(b.attacker, (per.get(b.attacker) ?? 0) + 1);
   for (const [a, n] of per) if (n < minBlockers(s, a) || n > maxBlockers(s, a)) return false;
   const lone = blocks.length === 1 ? blocks[0]?.blocker : undefined;
-  return !lone || !chars(s, lone).blockRules.some((r) => r.notAlone);
+  return !lone || !chars(s, lone).blockRules.some((r) => r.notAlone === true);
 }
 
 /** Maximum nodes of the search for the maximum: beyond, the best found (which can only underestimate the maximum). */
@@ -1494,7 +1497,7 @@ export function declareBlockers(s: GameState, player: PlayerId, blocks: { blocke
     }
   }
   const lone = blocks.length === 1 ? blocks[0]?.blocker : undefined;
-  if (lone && chars(s, lone).blockRules.some((r) => r.notAlone))
+  if (lone && chars(s, lone).blockRules.some((r) => r.notAlone === true))
     throw new RulesError(msg("{name} can't block alone", { name: chars(s, lone).name }));
   // 509.1c: the declaration obeys as many block requirements as possible (without paying a cost, 509.1d).
   const unmet = unmetBlockRequirement(s, player, blocks);

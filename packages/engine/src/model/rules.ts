@@ -306,6 +306,7 @@ export type ActionEvent =
   | "manifestDread"
   | "attackTriggered"
   | "crime"
+  | "dilemma"
   | "collectEvidence"
   | "scry"
   | "exhaust"
@@ -683,6 +684,8 @@ export type AggregateProperty =
   | "cardType"
   | "permanentType"
   | "subtype"
+  /** Creature types (205.3m), all of them for a changeling (Star Trek's federation). */
+  | "creatureType"
   | "basicLandType"
   | "name"
   /** Kinds of counters present (Hundred-Battle Veteran). */

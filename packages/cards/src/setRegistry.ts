@@ -71,6 +71,7 @@ export const SET_INFO: readonly SetInfo[] = [
   { code: "DSK", name: "Duskmourn: House of Horror", nameFr: "Mornebrune : la Maison de l'horreur", mainMax: 301 },
   { code: "LCI", name: "The Lost Caverns of Ixalan", nameFr: "Les cavernes oubliées d'Ixalan", mainMax: 291 },
   { code: "FIN", name: "Final Fantasy", nameFr: "Final Fantasy", mainMax: 309 },
+  { code: "TRK", name: "Star Trek", nameFr: "Star Trek", mainMax: 326 },
   // Reprint sets (PLAN-G), after the sets: a card already present keeps its definition and its image.
   {
     code: "SPG",
@@ -130,6 +131,13 @@ export const SET_INFO: readonly SetInfo[] = [
     nameFr: "Collection Jurassic World",
     mainMax: 0,
     reprint: { of: ["LCI"] },
+  },
+  {
+    code: "SDS",
+    name: "Stardates",
+    nameFr: "Dates stellaires",
+    mainMax: 0,
+    reprint: { of: ["TRK"] },
   },
   // Commander (PLAN-E): cards of the Commander decks missing from the sets above, imported by name
   // (`npm run import-cards -- edh`). The code is not that of a Scryfall set (CMD: Commander 2011).

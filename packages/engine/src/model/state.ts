@@ -587,12 +587,12 @@ export type TurnLogEntry =
   /** Life gained or lost by `player` (one event per gain or loss). */
   | { e: "lifeGain" | "lifeLoss"; player: PlayerId; amount: number; types?: CardType[]; subtypes?: string[] }
   /** A card drawn; cards discarded (`amount`); a scry or a surveil; a crime (700.13); a permanent turned face
-   * up. */
+   * up; a dilemma faced (modes chosen for a spell or ability, Star Trek). */
   /** `search`: search of one's library (Archive Trap: "if an opponent searched their library"). */
   /** `drawStep`: a card drawn during the player's own draw step (Orcish Bowmasters, Notion Thief: "except the first"). */
   /** `id`: the card drawn, in hand (Sylvan Library: "cards in your hand drawn this turn"). */
   | {
-      e: "draw" | "scry" | "crime" | "turnFaceUp" | "search";
+      e: "draw" | "scry" | "crime" | "dilemma" | "turnFaceUp" | "search";
       player: PlayerId;
       types?: CardType[];
       subtypes?: string[];

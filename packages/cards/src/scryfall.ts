@@ -790,7 +790,8 @@ function sagaClassCase(
     }));
     return { layout: "class", classLevels: levels, extraAbilities: levelUps };
   }
-  if (/^Station \(/m.test(raw.oracleText)) return parseStation(raw, script);
+  // "Station (…)" with its reminder text, or a bare "Station" (Star Trek: H.M.S. Bounty, Romulan Bird-of-Prey).
+  if (/^Station(?: \(|$)/m.test(raw.oracleText)) return parseStation(raw, script);
   if (raw.layout === "case") {
     const solve: CardDef["abilities"][number] = {
       kind: "triggered",
@@ -821,7 +822,7 @@ function parseStation(
   raw: RawCard,
   script: CardScript | undefined,
 ): Partial<CardDef> & { extraAbilities?: CardDef["abilities"]; stationIncomplete?: boolean } {
-  const creatureAt = /It's an artifact creature at (\d+)\+/.exec(raw.oracleText);
+  const creatureAtText = /It's an artifact creature at (\d+)\+/.exec(raw.oracleText);
   const lines = stripReminder(raw.oracleText).split("\n");
   const start = lines.findIndex((l) => /^Station\b/.test(l.trim()));
   const thresholds: { n: number; parts: string[] }[] = [];
@@ -831,8 +832,16 @@ function parseStation(
     else if (thresholds.length && line.trim()) thresholds[thresholds.length - 1]?.parts.push(line.trim());
   }
   let incomplete = false;
+  // Without the reminder text, a station card with a power and toughness box becomes a creature at its last threshold
+  // (the striation that holds the box, 702.184b).
+  const lastThreshold = thresholds[thresholds.length - 1]?.n;
+  const creatureAt = creatureAtText
+    ? Number(creatureAtText[1])
+    : raw.power !== undefined && raw.power !== null
+      ? lastThreshold
+      : undefined;
   const station = {
-    creatureAt: creatureAt ? Number(creatureAt[1]) : undefined,
+    creatureAt,
     thresholds: thresholds.map((t) => {
       const keywordParts = t.parts.filter((p) => p.split(/,\s*/).every((k) => k.trim().toLowerCase() in KEYWORD_NAMES));
       const others = t.parts.length - keywordParts.length;
@@ -960,6 +969,15 @@ function cardRulesOf(rules: CardRules): CardRules | undefined {
 type AlternativeCost = Extract<CastOption, { kind: "alternative" }>;
 
 /** Order of the cast options in a definition (the order they had before PLAN-M M12; they are read by kind). */
+/**
+ * Beam me up (Star Trek): the creature you control returned to its owner's hand with the cost; not one that "can't be
+ * beamed up" (Marooned).
+ */
+export const BEAM_ME_UP_RETURN = {
+  filter: { types: ["Creature" as const], controller: "you" as const, not: { keyword: "cantBeBeamedUp" as const } },
+  count: 1,
+};
+
 const CAST_OPTION_ORDER: CastOption["kind"][] = [
   "flashback",
   "graveyard",
@@ -992,8 +1010,15 @@ function castOptionsOf(
   const plot = parsePlot(text);
   const foretell = parseForetell(text);
   const disguise = parseDisguise(text);
+  // Beam me up (Star Trek): cast from the graveyard for its cost by also returning a creature you control to its
+  // owner's hand, then exiled, like flashback.
+  const beamMeUp = parseKeywordCost(text, "Beam me up");
   const deduced: (CastOption | undefined)[] = [
-    flashback ? { kind: "flashback", cost: parseManaCost(flashback), ...(harmonize ? { harmonize: true } : {}) } : undefined,
+    flashback
+      ? { kind: "flashback", cost: parseManaCost(flashback), ...(harmonize ? { harmonize: true } : {}) }
+      : beamMeUp
+        ? { kind: "flashback", cost: beamMeUp, extra: { bounce: BEAM_ME_UP_RETURN } }
+        : undefined,
     /^Retrace\b/m.test(text) ? { kind: "graveyard", discard: 1, discardFilter: { types: ["Land"] } } : undefined,
     mayhem ? { kind: "mayhem", cost: parseManaCost(mayhem) } : undefined,
     madness ? { kind: "madness", cost: madness } : undefined,

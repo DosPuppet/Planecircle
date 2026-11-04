@@ -189,17 +189,24 @@ export const CARDS: Record<string, CardScript> = {
     abilities: [
       triggered(when.combatDamage(EQUIPPED), [fx.counters(ref.self, "charge", 2)], { label: "Two charge counters" }),
       activated({
+        modal: true,
         removeCounters: { kind: "charge", n: 1 },
         effects: [fx.pump(ref.permanentsOf(ref.you, EQUIPPED), 2, 2)],
         label: "Remove a counter: the equipped creature gets +2/+2",
       }),
       activated({
+        modal: true,
         removeCounters: { kind: "charge", n: 1 },
         targets: [target.creature()],
         effects: [fx.pump(ref.target(), -1, -1)],
         label: "Remove a counter: target creature gets −1/−1",
       }),
-      activated({ removeCounters: { kind: "charge", n: 1 }, effects: [fx.gainLife(2)], label: "Remove a counter: 2 life" }),
+      activated({
+        modal: true,
+        removeCounters: { kind: "charge", n: 1 },
+        effects: [fx.gainLife(2)],
+        label: "Remove a counter: 2 life",
+      }),
     ],
   },
   "All Will Be One": {

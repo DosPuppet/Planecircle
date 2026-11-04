@@ -23,6 +23,7 @@ import otjData from "../data/otj.json";
 import otpData from "../data/otp.json";
 import pzaData from "../data/pza.json";
 import rexData from "../data/rex.json";
+import sdsData from "../data/sds.json";
 import soaData from "../data/soa.json";
 import sosData from "../data/sos.json";
 import spgData from "../data/spg.json";
@@ -30,6 +31,7 @@ import spmData from "../data/spm.json";
 import tdmData from "../data/tdm.json";
 import tlaData from "../data/tla.json";
 import tmtData from "../data/tmt.json";
+import trkData from "../data/trk.json";
 import woeData from "../data/woe.json";
 import wotData from "../data/wot.json";
 import { BIG_SCRIPTS } from "./big/index";
@@ -53,6 +55,7 @@ import { OTP_SCRIPTS } from "./otp/index";
 import { PZA_SCRIPTS } from "./pza/index";
 import { REX_SCRIPTS } from "./rex/index";
 import type { RawCard } from "./scryfall";
+import { SDS_SCRIPTS } from "./sds/index";
 import { SET_INFO, type SetInfo } from "./setRegistry";
 import { SOA_SCRIPTS } from "./soa/index";
 import { SOS_SCRIPTS } from "./sos/index";
@@ -61,6 +64,7 @@ import { SPM_SCRIPTS } from "./spm/index";
 import { TDM_SCRIPTS } from "./tdm/index";
 import { TLA_SCRIPTS } from "./tla/index";
 import { TMT_SCRIPTS } from "./tmt/index";
+import { TRK_SCRIPTS } from "./trk/index";
 import { WOE_SCRIPTS } from "./woe/index";
 import { WOT_SCRIPTS } from "./wot/index";
 
@@ -90,6 +94,7 @@ const DATA: Record<string, unknown> = {
   DSK: dskData,
   LCI: lciData,
   FIN: finData,
+  TRK: trkData,
   SPG: spgData,
   EOS: eosData,
   WOT: wotData,
@@ -98,6 +103,7 @@ const DATA: Record<string, unknown> = {
   SOA: soaData,
   PZA: pzaData,
   REX: rexData,
+  SDS: sdsData,
   EDH: edhData,
 };
 
@@ -122,6 +128,7 @@ const SCRIPTS: Record<string, Record<string, CardScript>> = {
   DSK: DSK_SCRIPTS,
   LCI: LCI_SCRIPTS,
   FIN: FIN_SCRIPTS,
+  TRK: TRK_SCRIPTS,
   SPG: SPG_SCRIPTS,
   EOS: EOS_SCRIPTS,
   WOT: WOT_SCRIPTS,
@@ -130,6 +137,7 @@ const SCRIPTS: Record<string, Record<string, CardScript>> = {
   SOA: SOA_SCRIPTS,
   PZA: PZA_SCRIPTS,
   REX: REX_SCRIPTS,
+  SDS: SDS_SCRIPTS,
   EDH: EDH_SCRIPTS,
 };
 

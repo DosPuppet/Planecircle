@@ -9,7 +9,7 @@ import { cardRef } from "./choices";
 import { colorIdentity } from "./identity";
 import { copiedDefId, hasType } from "./layers";
 import { manaValue } from "./mana";
-import { nameList, shareName } from "./names";
+import { CREATURE_TYPES, isCreatureType, nameList, shareName } from "./names";
 import { opHandler, registeredOps } from "./opRegistry";
 import type { EntersContext } from "./replacement";
 import { spellView } from "./stack";
@@ -37,6 +37,7 @@ import { playerStatics } from "./statics";
 import {
   ALL_CREATURE_TYPES,
   creatureTypesOf,
+  hasAllCreatureTypes,
   matchesCard,
   matchesObjectFilter,
   matchesView,
@@ -811,6 +812,12 @@ function propertyValues(s: GameState, id: ObjectId, property: AggregateProperty,
       return (v ? v.types : (d?.types ?? [])).filter((t) => PERMANENT.has(t));
     case "subtype":
       return v ? v.subtypes : (d?.subtypes ?? []);
+    case "creatureType": {
+      // A changeling has every creature type (702.73a).
+      const types = v ? v.subtypes : (d?.subtypes ?? []);
+      const keywords = here ? chars(s, id).keywords : (s.lki[id]?.keywords ?? d?.keywords ?? []);
+      return hasAllCreatureTypes({ keywords, subtypes: types }) ? [...CREATURE_TYPES] : types.filter(isCreatureType);
+    }
     case "basicLandType":
       return (v ? v.subtypes : (d?.subtypes ?? [])).filter((t) => (BASIC_LAND_TYPES as readonly string[]).includes(t));
     case "name":

@@ -174,6 +174,7 @@ export const WHITE: Record<string, CardScript> = {
   "Phoenix Down": {
     abilities: [
       activated({
+        modal: true,
         mana: "{1}{W}",
         tap: true,
         exileSelf: true,
@@ -182,6 +183,7 @@ export const WHITE: Record<string, CardScript> = {
         label: "Return a creature with mana value 4 or less",
       }),
       activated({
+        modal: true,
         mana: "{1}{W}",
         tap: true,
         exileSelf: true,

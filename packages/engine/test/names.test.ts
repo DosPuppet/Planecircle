@@ -145,7 +145,7 @@ describe("creature type (205.3m)", () => {
     );
 
   it("the whole official list, without listing it; your types first, then those of creatures in play", () => {
-    expect(CREATURE_TYPES).toHaveLength(324);
+    expect(CREATURE_TYPES).toHaveLength(361);
     expect(CREATURE_TYPES).toContain("Time Lord");
     const req = nameRequest(start());
     expect(req.of).toBe("creatureType");

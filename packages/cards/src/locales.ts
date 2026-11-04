@@ -25,6 +25,7 @@ import otj from "../locales/fr/otj.json";
 import otp from "../locales/fr/otp.json";
 import pza from "../locales/fr/pza.json";
 import rex from "../locales/fr/rex.json";
+import sds from "../locales/fr/sds.json";
 import soa from "../locales/fr/soa.json";
 import sos from "../locales/fr/sos.json";
 import spg from "../locales/fr/spg.json";
@@ -32,6 +33,7 @@ import spm from "../locales/fr/spm.json";
 import tdm from "../locales/fr/tdm.json";
 import tla from "../locales/fr/tla.json";
 import tmt from "../locales/fr/tmt.json";
+import trk from "../locales/fr/trk.json";
 import woe from "../locales/fr/woe.json";
 import wot from "../locales/fr/wot.json";
 
@@ -57,6 +59,7 @@ export const FRENCH_CATALOGS: Record<string, Record<string, string>> = {
   otp,
   pza,
   rex,
+  sds,
   soa,
   sos,
   spg,
@@ -64,6 +67,7 @@ export const FRENCH_CATALOGS: Record<string, Record<string, string>> = {
   tdm,
   tla,
   tmt,
+  trk,
   woe,
   wot,
 };

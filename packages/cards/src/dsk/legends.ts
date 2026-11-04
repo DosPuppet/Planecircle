@@ -597,6 +597,7 @@ export const LEGENDS: Record<string, CardScript> = {
   "Insidious Fungus": {
     abilities: [
       activated({
+        modal: true,
         mana: "{2}",
         sacrifice: true,
         targets: [target.permanent("t", ["Artifact"], {}, "artifact")],
@@ -604,6 +605,7 @@ export const LEGENDS: Record<string, CardScript> = {
         label: "Destroy one artifact",
       }),
       activated({
+        modal: true,
         mana: "{2}",
         sacrifice: true,
         targets: [target.permanent("t", ["Enchantment"], {}, "enchantment")],
@@ -611,6 +613,7 @@ export const LEGENDS: Record<string, CardScript> = {
         label: "Destroy one enchantment",
       }),
       activated({
+        modal: true,
         mana: "{2}",
         sacrifice: true,
         effects: [

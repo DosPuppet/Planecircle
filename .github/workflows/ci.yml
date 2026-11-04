@@ -37,7 +37,7 @@ jobs:
       - name: Fuzz of one set (rotation)
         if: github.event_name == 'schedule'
         run: |
-          SETS=(FDN FRA EOE DFT OTJ BIG FIN DSK BLB LCI TDM ECL WOE SOS MKM TLA MSH SPM TMT HOB)
+          SETS=(FDN FRA EOE DFT OTJ BIG FIN DSK BLB LCI TDM ECL WOE SOS MKM TLA MSH SPM TMT HOB TRK)
           SET=${SETS[$(( $(date +%j | sed 's/^0*//') % ${#SETS[@]} ))]}
           echo "Set of the day: $SET"
           npm run fuzz -- --games 300 --pool "$SET" --offers 3 --seed "$(date +%j | sed 's/^0*//')" --jobs 4

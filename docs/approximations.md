@@ -32,7 +32,7 @@ Each entry carries its nature:
 
 ### Outside the game rules
 
-- **Standard legality:** snapshot of the Scryfall legalities at the time of import (`legalities.standard` in `data/<set>.json`). After a rotation or a ban announcement, reimport the sets (`npm run import-cards -- <set>`).
+- **Standard legality:** snapshot of the Scryfall legalities at the time of import (`legalities.standard` in `data/<set>.json`). After a rotation or a ban announcement, reimport the sets (`npm run import-cards -- <set>`). A set imported before its release (Star Trek, released 2026-11-13) is legal from the import: Scryfall marks its new cards "not legal" in Standard until that day but "legal" in its `future` Standard (`standardLegality`, `tools/import-scryfall.ts`; `tools/check-legality.ts` doesn't take them for a rotation).
 - **Phasing (Robe of Stars):** phased-out permanents are not displayed.
 - **Changed words (612.2, New Blood):** the card image, its Oracle text and its ability labels keep the printed wording; a badge and a line of the preview give the change ("Vampire instead of Elf"), and the rules read the changed text.
 - **Token images:** that of the closest Scryfall token (same name, then same P/T and colors; `data/tokens.json`, `npm run import-tokens`); a token of unknown name keeps the text frame (Banana, Tombspawn: no printed token).
@@ -92,6 +92,8 @@ In the order they were added, set by set.
   - `rule` Turtles Forever: "exactly four" is not enforced (with fewer cards found, the opponent chooses among those);
 - **The Hobbit (`docs/extensions/hob.md`):**
   - `rule` Burglar's Plot: "two target nonland permanents that share a card type" is a modal spell, one mode per type;
+- **Star Trek (`docs/extensions/trk.md`):**
+  - `rule` Beam me up is cast like flashback (the `flashback` cast option with the cost "return a creature you control to its owner's hand", `BEAM_ME_UP_RETURN`): an effect that would read "cast with flashback" would count it (no card of the catalog reads it).
 - **Reprints, "Unlimited" (`docs/extensions/reprints.md`):**
   - `timing` Gemstone Caverns: the card exiled from the hand is asked at the first check of the game (the first upkeep, before anyone has priority) rather than before the game begins (PLAN-M M11c; suggestion: the nonland card of lowest mana value);
   - `rule` Drown in the Loch: "mana value less than or equal to the number of cards in its controller's graveyard" is checked at resolution, not at targeting;

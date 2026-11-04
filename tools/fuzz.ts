@@ -149,8 +149,10 @@ function run(spec: Spec, first: number, count: number): Tally {
       decks: ids.map((i) => cmd?.[i]?.deck ?? deckFor(spec, seed, g, i)),
       ...(cmd ? { variant: "commander" as const, commanders: cmd.map((c) => c.commanders) } : {}),
       agents: ids.map((i) => agentFor(spec, seed, i)),
-      // Commander: 40 life and 100 cards, much longer games.
-      maxDecisions: (commander ? 15000 : 5000) * spec.players,
+      // Commander: 40 life and 100 cards, much longer games. A duel can take 12,000 decisions without being stuck:
+      // hundreds of Troubling Tribbles copying themselves at each upkeep (two passes per trigger), up to the cap on
+      // objects, until a library runs out.
+      maxDecisions: (commander ? 15000 : 8000) * spec.players,
       check: true,
       chaos: spec.mode === "chaos" ? { seed: seed * 13 + 5, perDecision: 3 } : undefined,
       offers: spec.offers || undefined,

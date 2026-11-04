@@ -62,11 +62,14 @@ async function checkStandard(): Promise<void> {
   const localLegal = new Set(local.filter((c) => c.legalities?.standard === "legal").map((c) => front(c.name)));
 
   const [banned, legal] = [await names("banned:standard"), await names("legal:standard")];
+  // A set imported before its release is legal here and only in Scryfall's `future` Standard until that day
+  // (`import-scryfall.ts`, `standardLegality`): not a rotation.
+  const upcoming = await names("legal:future -legal:standard -banned:standard");
   const report: [string, string[]][] = [
     ["banned on Scryfall, not here", diff(banned, localBanned)],
     ["banned here, no longer on Scryfall", diff(localBanned, banned)],
     ["legal on Scryfall, absent or not legal here", diff(legal, localLegal)],
-    ["legal here, no longer on Scryfall (rotation?)", diff(localLegal, legal)],
+    ["legal here, no longer on Scryfall (rotation?)", diff(localLegal, new Set([...legal, ...upcoming]))],
   ];
   const failed = printReport(report);
   console.log(

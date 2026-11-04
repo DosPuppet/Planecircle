@@ -288,6 +288,8 @@ export const when = {
   /** Expend N: "whenever you expend N" (your Nth total mana spent on spells during a turn). */
   expend: (n: number): TriggerSpec => ({ on: "action", action: "expend", n }),
   forage: { on: "action", action: "forage" } as TriggerSpec,
+  /** "Whenever you face a dilemma" (Star Trek): you choose one or more modes for a spell or ability. */
+  faceDilemma: { on: "action", action: "dilemma" } as TriggerSpec,
   collectEvidence: { on: "action", action: "collectEvidence" } as TriggerSpec,
   /** "Whenever you waterbend, earthbend, firebend, or airbend" (Avatar). */
   bend: { on: "action", action: "bend" } as TriggerSpec,

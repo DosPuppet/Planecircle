@@ -381,18 +381,21 @@ export const BIG_SCRIPTS: Record<string, CardScript> = {
         label: "Charge counter",
       }),
       activated({
+        modal: true,
         removeCounters: { kind: "charge", n: 1 },
         targets: [target.permanent("t", ["Land"])],
         effects: [fx.untap(ref.target())],
         label: "Untap a land",
       }),
       activated({
+        modal: true,
         removeCounters: { kind: "charge", n: 1 },
         targets: [target.creature("t")],
         effects: [fx.pump(ref.target(), 0, 0, ["cantBlock"])],
         label: "Can't block",
       }),
       activated({
+        modal: true,
         removeCounters: { kind: "charge", n: 1 },
         activationCondition: cond.controls({ types: ["Creature"], attached: "host" }),
         effects: [fx.addCounters(ref.attached, 1)],

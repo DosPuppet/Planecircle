@@ -123,7 +123,9 @@ export type Keyword =
    * "Can't be turned face up" (Unable to Scream: the enchanted face-down creature; Karlov Watchdog: your opponents'
    * face-down permanents during your turn): neither by the special action nor by an effect.
    */
-  | "cantBeTurnedFaceUp";
+  | "cantBeTurnedFaceUp"
+  /** "Can't be beamed up" (Star Trek, Marooned): it can't be returned to hand to pay a beam me up cost. */
+  | "cantBeBeamedUp";
 
 /** Restrictions: displayed differently from keywords. */
 export const RESTRICTIONS: readonly Keyword[] = [
@@ -137,6 +139,7 @@ export const RESTRICTIONS: readonly Keyword[] = [
   "cantBeSacrificed",
   "cantBeSuspected",
   "cantBeTurnedFaceUp",
+  "cantBeBeamedUp",
 ];
 
 export const KEYWORDS: readonly Keyword[] = [

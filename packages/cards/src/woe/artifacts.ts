@@ -180,6 +180,7 @@ export const ARTIFACTS: Record<string, CardScript> = {
     // "Choose one that hasn't been chosen": each mode is an ability that can be activated only once.
     abilities: [
       activated({
+        modal: true,
         mana: "{2}",
         tap: true,
         once: true,
@@ -188,6 +189,7 @@ export const ARTIFACTS: Record<string, CardScript> = {
         label: "2 damage to a creature",
       }),
       activated({
+        modal: true,
         mana: "{2}",
         tap: true,
         once: true,
@@ -196,6 +198,7 @@ export const ARTIFACTS: Record<string, CardScript> = {
         label: "Tap a creature",
       }),
       activated({
+        modal: true,
         mana: "{2}",
         tap: true,
         once: true,

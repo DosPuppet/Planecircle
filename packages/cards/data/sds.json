@@ -1,0 +1,605 @@
+[
+ {
+  "name": "Flare of Fortitude",
+  "number": "2",
+  "rarity": "mythic",
+  "manaCost": "{2}{W}{W}",
+  "cmc": 4,
+  "typeLine": "Instant",
+  "oracleText": "You may sacrifice a nontoken white creature rather than pay this spell's mana cost.\nUntil end of turn, your life total can't change, and permanents you control gain hexproof and indestructible.",
+  "colors": [
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/3/6/362e20d5-5e7f-4367-86d0-ac5fc556682d.jpg?1793187303",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/3/6/362e20d5-5e7f-4367-86d0-ac5fc556682d.jpg?1793187303",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Flamboiement de fortitude",
+   "typeLine": "Éphémère",
+   "text": "Vous pouvez sacrifier une créature blanche non-jeton à la place de payer le coût de mana de ce sort.\nJusqu'à la fin du tour, votre total de points de vie ne peut pas changer, et les permanents que vous contrôlez acquièrent la défense talismanique et l'indestructible."
+  }
+ },
+ {
+  "name": "Kenrith, the Returned King",
+  "number": "3",
+  "rarity": "mythic",
+  "manaCost": "{4}{W}",
+  "cmc": 5,
+  "typeLine": "Legendary Creature — Human Noble",
+  "oracleText": "{R}: All creatures gain trample and haste until end of turn.\n{1}{G}: Put a +1/+1 counter on target creature.\n{2}{W}: Target player gains 5 life.\n{3}{U}: Target player draws a card.\n{4}{B}: Put target creature card from a graveyard onto the battlefield under its owner's control.",
+  "power": "5",
+  "toughness": "5",
+  "colors": [
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/c/a/cac2da3a-b0a3-49c6-a988-4cd964e49bb5.jpg?1792507657",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/c/a/cac2da3a-b0a3-49c6-a988-4cd964e49bb5.jpg?1792507657",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Kenrith, le roi réapparu",
+   "typeLine": "Créature légendaire : humain et noble",
+   "text": "{R} : Toutes les créatures acquièrent le piétinement et la célérité jusqu'à la fin du tour.\n{1}{G} : Mettez un marqueur +1/+1 sur une créature ciblée.\n{2}{W} : Un joueur ciblé gagne 5 points de vie.\n{3}{U} : Un joueur ciblé pioche une carte.\n{4}{B} : Mettez sur le champ de bataille, sous le contrôle de son propriétaire, une carte de créature ciblée depuis un cimetière."
+  }
+ },
+ {
+  "name": "Sisay, Weatherlight Captain",
+  "number": "4",
+  "rarity": "mythic",
+  "manaCost": "{2}{W}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "Sisay gets +1/+1 for each color among other legendary permanents you control.\n{W}{U}{B}{R}{G}: Search your library for a legendary permanent card with mana value less than Sisay's power, put that card onto the battlefield, then shuffle.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/7/0/7002530b-41cf-4b2e-9ccd-4fd305364c6b.jpg?1793187362",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/7/0/7002530b-41cf-4b2e-9ccd-4fd305364c6b.jpg?1793187362",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Sissay, capitaine de l'Aquilon",
+   "typeLine": "Créature légendaire : humain et soldat",
+   "text": "Sissay, capitaine de l'Aquilon gagne +1/+1 pour chaque couleur parmi les autres permanents légendaires que vous contrôlez.\n{W}{U}{B}{R}{G} : Cherchez dans votre bibliothèque une carte de permanent légendaire avec un coût converti de mana inférieur à la force de Sissay, mettez cette carte sur le champ de bataille et mélangez ensuite votre bibliothèque."
+  }
+ },
+ {
+  "name": "Thada Adel, Acquisitor",
+  "number": "5",
+  "rarity": "mythic",
+  "manaCost": "{1}{U}{U}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Merfolk Rogue",
+  "oracleText": "Islandwalk (This creature can't be blocked as long as defending player controls an Island.)\nWhenever Thada Adel deals combat damage to a player, search that player's library for an artifact card and exile it. Then that player shuffles. Until end of turn, you may play that card.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Landwalk",
+   "Islandwalk"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/1/d/1ddcb7a0-d5ab-44e3-8579-657c2b6c0222.jpg?1793187318",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/1/d/1ddcb7a0-d5ab-44e3-8579-657c2b6c0222.jpg?1793187318",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Thada Adel, acquéresse",
+   "typeLine": "Créature légendaire : ondin et gredin",
+   "text": "Traversée des îles\nÀ chaque fois que Thada Adel, acquéresse inflige des blessures de combat à un joueur, cherchez dans la bibliothèque de ce joueur une carte d'artefact et exilez-la. Ce joueur mélange ensuite sa bibliothèque. Jusqu'à la fin du tour, vous pouvez jouer cette carte."
+  }
+ },
+ {
+  "name": "Empress Galina",
+  "number": "6",
+  "rarity": "mythic",
+  "manaCost": "{3}{U}{U}",
+  "cmc": 5,
+  "typeLine": "Legendary Creature — Merfolk Noble",
+  "oracleText": "{U}{U}, {T}: Gain control of target legendary permanent. (This effect lasts indefinitely.)",
+  "power": "1",
+  "toughness": "3",
+  "colors": [
+   "U"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/9/7/9782a592-6c58-4c9b-af34-d1af28c97dac.jpg?1793187323",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/9/7/9782a592-6c58-4c9b-af34-d1af28c97dac.jpg?1793187323",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Impératrice Galiva",
+   "typeLine": "Créature : légende",
+   "text": "{U}{U}, {T}: Acquérez le contrôle de la légende ciblée ou du permanent légendaire ciblé. (Cet effet ne s'arrête pas à la fin du tour.)"
+  }
+ },
+ {
+  "name": "Arcum Dagsson",
+  "number": "7",
+  "rarity": "mythic",
+  "manaCost": "{3}{U}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "{T}: Target artifact creature's controller sacrifices it. That player may search their library for a noncreature artifact card, put it onto the battlefield, then shuffle.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "U"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/1/5/158bbb41-a954-4bd2-8414-8bf1c275f7cf.jpg?1793187334",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/1/5/158bbb41-a954-4bd2-8414-8bf1c275f7cf.jpg?1793187334",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Arcum Dagsson",
+   "typeLine": "Créature légendaire : humain et artificier",
+   "text": "{T} : Le contrôleur de la créature-artefact ciblée la sacrifie. Ce joueur peut chercher dans sa bibliothèque une carte d'artefact non-créature, la mettre sur le champ de bataille et mélanger ensuite sa bibliothèque."
+  }
+ },
+ {
+  "name": "Bruvac the Grandiloquent",
+  "number": "8",
+  "rarity": "mythic",
+  "manaCost": "{2}{U}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Human Advisor",
+  "oracleText": "If an opponent would mill one or more cards, they mill twice that many cards instead. (To mill a card, a player puts the top card of their library into their graveyard.)",
+  "power": "1",
+  "toughness": "4",
+  "colors": [
+   "U"
+  ],
+  "keywords": [
+   "Mill"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/4/2/426bd73c-67d2-4f9a-8fd9-214ccacb1d7d.jpg?1793187341",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/4/2/426bd73c-67d2-4f9a-8fd9-214ccacb1d7d.jpg?1793187341",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Bruvac le grandiloquent",
+   "typeLine": "Créature légendaire — humain et conseiller",
+   "text": "Si un adversaire devait meuler au moins une carte, il meule deux fois ce nombre de cartes à la place."
+  }
+ },
+ {
+  "name": "Decree of Pain",
+  "number": "9",
+  "rarity": "mythic",
+  "manaCost": "{6}{B}{B}",
+  "cmc": 8,
+  "typeLine": "Sorcery",
+  "oracleText": "Destroy all creatures. They can't be regenerated. Draw a card for each creature destroyed this way.\nCycling {3}{B}{B} ({3}{B}{B}, Discard this card: Draw a card.)\nWhen you cycle this card, all creatures get -2/-2 until end of turn.",
+  "colors": [
+   "B"
+  ],
+  "keywords": [
+   "Cycling"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/5/d/5d041b08-0021-438a-80fd-ca54839ffe5e.jpg?1793187345",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/5/d/5d041b08-0021-438a-80fd-ca54839ffe5e.jpg?1793187345",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Décret de souffrance",
+   "typeLine": "Rituel",
+   "text": "Détruisez toutes les créatures. Elles ne peuvent pas être régénérées. Piochez une carte pour chaque créature détruite de cette manière.\nRecyclage {3}{B}{B} ({3}{B}{B}, défaussez-vous de cette carte : Piochez une carte.)\nQuand vous recyclez le Décret de souffrance, toutes les créatures gagnent -2/-2 jusqu'à la fin du tour."
+  }
+ },
+ {
+  "name": "Torbran, Thane of Red Fell",
+  "number": "12",
+  "rarity": "mythic",
+  "manaCost": "{1}{R}{R}{R}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Dwarf Noble",
+  "oracleText": "If a red source you control would deal damage to an opponent or a permanent an opponent controls, it deals that much damage plus 2 instead.",
+  "power": "2",
+  "toughness": "4",
+  "colors": [
+   "R"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/c/b/cb853023-8e88-4af6-9257-ef465c7844c6.jpg?1793187394",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/c/b/cb853023-8e88-4af6-9257-ef465c7844c6.jpg?1793187394",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Torbran, Thane de Mont Rouge",
+   "typeLine": "Créature légendaire — nain et noble",
+   "text": "Si une source rouge que vous contrôlez devait infliger des blessures à un adversaire ou un permanent qu'un adversaire contrôle, elle inflige autant de blessures plus 2 à la place."
+  }
+ },
+ {
+  "name": "Loot, Exuberant Explorer",
+  "number": "13",
+  "rarity": "mythic",
+  "manaCost": "{2}{G}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Beast Noble",
+  "oracleText": "You may play an additional land on each of your turns.\n{4}{G}{G}, {T}: Look at the top six cards of your library. You may reveal a creature card with mana value less than or equal to the number of lands you control from among them and put it onto the battlefield. Put the rest on the bottom in a random order.",
+  "power": "1",
+  "toughness": "4",
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/2/c/2c0b7e4c-5895-4fcf-809d-9be5fb69ecff.jpg?1793187403",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/2/c/2c0b7e4c-5895-4fcf-809d-9be5fb69ecff.jpg?1793187403",
+  "legalities": {
+   "standard": "legal"
+  },
+  "fr": {
+   "name": "Rapine, explorateur exubérant",
+   "typeLine": "Créature légendaire — bête et noble",
+   "text": "Vous pouvez jouer un terrain supplémentaire pendant chacun de vos tours.\n{4}{G}{G}, {T} : Regardez les six cartes du dessus de votre bibliothèque. Vous pouvez révéler une carte de créature avec une valeur de mana inférieure ou égale au nombre de terrains que vous contrôlez parmi elles et la mettre sur le champ de bataille. Mettez le reste au-dessous de votre bibliothèque dans un ordre aléatoire."
+  }
+ },
+ {
+  "name": "Rishkar, Peema Renegade",
+  "number": "14",
+  "rarity": "mythic",
+  "manaCost": "{2}{G}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Elf Druid",
+  "oracleText": "When Rishkar enters, put a +1/+1 counter on each of up to two target creatures.\nEach creature you control with a counter on it has \"{T}: Add {G}.\"",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [],
+  "producedMana": [
+   "G"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/1/a/1a4903bb-3df8-4852-a655-62d0757421c7.jpg?1793187411",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/1/a/1a4903bb-3df8-4852-a655-62d0757421c7.jpg?1793187411",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Rishkar, renégat de Peema",
+   "typeLine": "Créature légendaire — elfe et druide",
+   "text": "Quand Rishkar, renégat de Peema arrive, ciblez jusqu'à deux créatures. Mettez un marqueur +1/+1 sur chacune d'elles.\nChaque créature que vous contrôlez avec au moins un marqueur sur elle a « {T} : Ajoutez {G}. »"
+  }
+ },
+ {
+  "name": "Bristly Bill, Spine Sower",
+  "number": "15",
+  "rarity": "mythic",
+  "manaCost": "{1}{G}",
+  "cmc": 2,
+  "typeLine": "Legendary Creature — Plant Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, put a +1/+1 counter on target creature.\n{3}{G}{G}: Double the number of +1/+1 counters on each creature you control.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G"
+  ],
+  "keywords": [
+   "Double",
+   "Landfall"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/9/8/9845bd74-326f-4506-87f9-ead7d2fa6cfa.jpg?1792507751",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/9/8/9845bd74-326f-4506-87f9-ead7d2fa6cfa.jpg?1792507751",
+  "legalities": {
+   "standard": "legal"
+  },
+  "fr": {
+   "name": "Pique Bill, semeur d'épines",
+   "typeLine": "Créature légendaire — plante et druide",
+   "text": "Toucheterre — À chaque fois qu'un terrain arrive sur le champ de bataille sous votre contrôle, mettez un marqueur +1/+1 sur une créature ciblée.\n{3}{G}{G} : Doublez le nombre de marqueurs +1/+1 sur chaque créature que vous contrôlez."
+  }
+ },
+ {
+  "name": "Sen Triplets",
+  "number": "16",
+  "rarity": "mythic",
+  "manaCost": "{2}{W}{U}{B}",
+  "cmc": 5,
+  "typeLine": "Legendary Artifact Creature — Human Wizard",
+  "oracleText": "At the beginning of your upkeep, choose target opponent. This turn, that player can't cast spells or activate abilities and plays with their hand revealed. You may play lands and cast spells from that player's hand this turn.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "B",
+   "U",
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/d/2/d25109e0-f9dd-4cc4-b58f-9e05fb979052.jpg?1793187420",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/d/2/d25109e0-f9dd-4cc4-b58f-9e05fb979052.jpg?1793187420",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Triplettes Sen",
+   "typeLine": "Créature-artefact légendaire : humain et sorcier",
+   "text": "Au début de votre entretien, choisissez un adversaire ciblé. Ce tour-ci, ce joueur ne peut pas lancer de sorts ou activer de capacités et il joue avec sa main révélée. Vous pouvez jouer des terrains et lancer des sorts depuis la main de ce joueur ce tour-ci."
+  }
+ },
+ {
+  "name": "Tatyova, Benthic Druid",
+  "number": "17",
+  "rarity": "mythic",
+  "manaCost": "{3}{G}{U}",
+  "cmc": 5,
+  "typeLine": "Legendary Creature — Merfolk Druid",
+  "oracleText": "Landfall — Whenever a land you control enters, you gain 1 life and draw a card.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G",
+   "U"
+  ],
+  "keywords": [
+   "Landfall"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/7/0/70a62c18-ccce-4c6a-8a72-9300c03b2c83.jpg?1793187425",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/7/0/70a62c18-ccce-4c6a-8a72-9300c03b2c83.jpg?1793187425",
+  "legalities": {
+   "standard": "legal"
+  },
+  "fr": {
+   "name": "Tatyova, druidesse benthique",
+   "typeLine": "Créature légendaire — ondin et druide",
+   "text": "Toucheterre — À chaque fois qu'un terrain que vous contrôlez arrive, vous gagnez 1 point de vie et vous piochez une carte."
+  }
+ },
+ {
+  "name": "Isshin, Two Heavens as One",
+  "number": "19",
+  "rarity": "mythic",
+  "manaCost": "{R}{W}{B}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Human Samurai",
+  "oracleText": "If a creature attacking causes a triggered ability of a permanent you control to trigger, that ability triggers an additional time.",
+  "power": "3",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "R",
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/8/a/8a4eed16-2ac2-4d99-b2bf-7182e184c3cb.jpg?1793187447",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/8/a/8a4eed16-2ac2-4d99-b2bf-7182e184c3cb.jpg?1793187447",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Isshin, réunion des firmaments",
+   "typeLine": "Créature légendaire — humain et samouraï",
+   "text": "Si une créature attaquante provoque le déclenchement d'une capacité déclenchée d'un permanent que vous contrôlez, cette capacité se déclenche une fois de plus."
+  }
+ },
+ {
+  "name": "Ertai Resurrected",
+  "number": "20",
+  "rarity": "mythic",
+  "manaCost": "{2}{U}{B}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Phyrexian Human Wizard",
+  "oracleText": "Flash\nWhen Ertai Resurrected enters, choose up to one —\n• Counter target spell, activated ability, or triggered ability. Its controller draws a card.\n• Destroy another target creature or planeswalker. Its controller draws a card.",
+  "power": "3",
+  "toughness": "2",
+  "colors": [
+   "B",
+   "U"
+  ],
+  "keywords": [
+   "Flash"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/5/2/528f2bfb-c09f-4bb9-a92f-6fcf23525046.jpg?1793187451",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/5/2/528f2bfb-c09f-4bb9-a92f-6fcf23525046.jpg?1793187451",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Ertaï revenu à la vie",
+   "typeLine": "Créature légendaire : phyrexian et humain et sorcier",
+   "text": "Flash\nQuand Ertaï revenu à la vie arrive sur le champ de bataille, choisissez jusqu'à l'un —\n• Contrecarrez une cible, sort, capacité activée ou capacité déclenchée. Son contrôleur pioche une carte.\n• Détruisez une cible, autre créature ou planeswalker. Son contrôleur pioche une carte."
+  }
+ },
+ {
+  "name": "Jhoira, Weatherlight Captain",
+  "number": "21",
+  "rarity": "mythic",
+  "manaCost": "{2}{U}{R}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Human Artificer",
+  "oracleText": "Whenever you cast a historic spell, draw a card. (Artifacts, legendaries, and Sagas are historic.)",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/c/4/c452702c-4780-4f1f-aa96-38342943043c.jpg?1793187460",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/c/4/c452702c-4780-4f1f-aa96-38342943043c.jpg?1793187460",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Djoïra, capitaine de l'Aquilon",
+   "text": "Whenever you cast a historic spell, draw a card. (Artifacts, legendaries, and Sagas are historic.)"
+  }
+ },
+ {
+  "name": "Captain Sisay",
+  "number": "22",
+  "rarity": "mythic",
+  "manaCost": "{2}{G}{W}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Human Soldier",
+  "oracleText": "{T}: Search your library for a legendary card, reveal that card, put it into your hand, then shuffle.",
+  "power": "2",
+  "toughness": "2",
+  "colors": [
+   "G",
+   "W"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/e/d/ed9010d9-3ebc-4374-b7d0-56660fbc49a2.jpg?1793187464",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/e/d/ed9010d9-3ebc-4374-b7d0-56660fbc49a2.jpg?1793187464",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Capitaine Sissay",
+   "text": "{T} : Cherchez dans votre bibliothèque une carte légendaire, révélez cette carte, mettez-la dans votre main, puis mélangez."
+  }
+ },
+ {
+  "name": "Riku of Many Paths",
+  "number": "23",
+  "rarity": "mythic",
+  "manaCost": "{G}{U}{R}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Human Wizard",
+  "oracleText": "Whenever you cast a modal spell, choose up to X, where X is the number of times you chose a mode for that spell —\n• Exile the top card of your library. Until the end of your next turn, you may play it.\n• Put a +1/+1 counter on Riku. It gains trample until end of turn.\n• Create a 1/1 blue Bird creature token with flying.",
+  "power": "3",
+  "toughness": "3",
+  "colors": [
+   "G",
+   "R",
+   "U"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/8/f/8ffdcede-29bf-45c2-9f5a-dee72748c424.jpg?1793187471",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/8/f/8ffdcede-29bf-45c2-9f5a-dee72748c424.jpg?1793187471",
+  "legalities": {
+   "standard": "legal"
+  },
+  "fr": {
+   "name": "Riku des maints chemins",
+   "typeLine": "Créature légendaire — humain et sorcier",
+   "text": "À chaque fois que vous lancez un sort modal, choisissez jusqu'à X, X étant le nombre de fois que vous avez choisi un mode pour ce sort —\n• Exilez la carte du dessus de votre bibliothèque. Jusqu'à la fin de votre prochain tour, vous pouvez la jouer.\n• Mettez un marqueur +1/+1 sur Riku des maints chemins. Il acquiert le piétinement jusqu'à la fin du tour.\n• Créez un jeton de créature 1/1 bleue Oiseau avec le vol."
+  }
+ },
+ {
+  "name": "Prosper, Tome-Bound",
+  "number": "24",
+  "rarity": "mythic",
+  "manaCost": "{2}{B}{R}",
+  "cmc": 4,
+  "typeLine": "Legendary Creature — Tiefling Warlock",
+  "oracleText": "Deathtouch\nMystic Arcanum — At the beginning of your end step, exile the top card of your library. Until the end of your next turn, you may play that card.\nPact Boon — Whenever you play a card from exile, create a Treasure token.",
+  "power": "1",
+  "toughness": "4",
+  "colors": [
+   "B",
+   "R"
+  ],
+  "keywords": [
+   "Treasure",
+   "Deathtouch"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/e/5/e5fb20b1-2270-463a-b307-e337ceb1fd47.jpg?1792507763",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/e/5/e5fb20b1-2270-463a-b307-e337ceb1fd47.jpg?1792507763",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Prosper, lié au grimoire",
+   "typeLine": "Créature légendaire : tieffelin et psychagogue",
+   "text": "Contact mortel\nArcanum mystique — Au début de votre étape de fin, exilez la carte du dessus de votre bibliothèque. Jusqu'à la fin de votre prochain tour, vous pouvez jouer cette carte.\nFaveur de pacte — À chaque fois que vous jouez une carte depuis l'exil, créez un jeton Trésor."
+  }
+ },
+ {
+  "name": "Stella Lee, Wild Card",
+  "number": "25",
+  "rarity": "mythic",
+  "manaCost": "{1}{U}{R}",
+  "cmc": 3,
+  "typeLine": "Legendary Creature — Human Rogue",
+  "oracleText": "Whenever you cast your second spell each turn, exile the top card of your library. Until the end of your next turn, you may play that card.\n{T}: Copy target instant or sorcery spell you control. You may choose new targets for the copy. Activate only if you've cast three or more spells this turn.",
+  "power": "2",
+  "toughness": "4",
+  "colors": [
+   "R",
+   "U"
+  ],
+  "keywords": [],
+  "image": "https://cards.scryfall.io/normal/front/5/4/54820d80-f32e-4e2f-a0e2-4db781444217.jpg?1793187478",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/5/4/54820d80-f32e-4e2f-a0e2-4db781444217.jpg?1793187478",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Stella Lee, l'élément imprévisible",
+   "typeLine": "Créature légendaire — humain et gredin",
+   "text": "À chaque fois que vous lancez votre deuxième sort à chaque tour, exilez la carte du dessus de votre bibliothèque. Jusqu'à la fin de votre prochain tour, vous pouvez jouer cette carte.\n{T} : Copiez un sort d'éphémère ou de rituel ciblé que vous contrôlez. Vous pouvez choisir de nouvelles cibles pour cette copie. N'activez que si vous avez lancé au moins trois sorts ce tour-ci."
+  }
+ },
+ {
+  "name": "Mogis, God of Slaughter",
+  "number": "26",
+  "rarity": "mythic",
+  "manaCost": "{2}{B}{R}",
+  "cmc": 4,
+  "typeLine": "Legendary Enchantment Creature — God",
+  "oracleText": "Indestructible\nAs long as your devotion to black and red is less than seven, Mogis isn't a creature.\nAt the beginning of each opponent's upkeep, Mogis deals 2 damage to that player unless they sacrifice a creature of their choice.",
+  "power": "7",
+  "toughness": "5",
+  "colors": [
+   "B",
+   "R"
+  ],
+  "keywords": [
+   "Indestructible"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/6/4/642ac210-8933-40bc-b8e0-c7461fdbe05b.jpg?1793187483",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/6/4/642ac210-8933-40bc-b8e0-c7461fdbe05b.jpg?1793187483",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Mogis, dieu du Massacre",
+   "typeLine": "Créature-enchantement légendaire — dieu",
+   "text": "Indestructible\nTant que votre dévotion au noir et au rouge est inférieure à sept, Mogis n'est pas une créature.\nAu début de l'entretien de chaque adversaire, Mogis inflige 2 blessures à ce joueur à moins qu'il ne sacrifie une créature."
+  }
+ },
+ {
+  "name": "Minamo, School at Water's Edge",
+  "number": "27",
+  "rarity": "mythic",
+  "manaCost": "",
+  "cmc": 0,
+  "typeLine": "Legendary Land",
+  "oracleText": "{T}: Add {U}.\n{U}, {T}: Untap target legendary permanent.",
+  "colors": [],
+  "keywords": [],
+  "producedMana": [
+   "U"
+  ],
+  "image": "https://cards.scryfall.io/normal/front/d/2/d291660e-cbbc-4b69-bbc8-2c905f70dd0b.jpg?1792507766",
+  "artCrop": "https://cards.scryfall.io/art_crop/front/d/2/d291660e-cbbc-4b69-bbc8-2c905f70dd0b.jpg?1792507766",
+  "legalities": {
+   "standard": "not_legal"
+  },
+  "fr": {
+   "name": "Minamo, École de la cascade",
+   "typeLine": "Terrain légendaire",
+   "text": "{T} : Ajoutez {U} à votre réserve.\n{U}, {T} : Dégagez le permanent légendaire ciblé."
+  }
+ }
+]

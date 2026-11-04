@@ -665,8 +665,13 @@ export const RECORD_VERSION = 1;
  * - 212: the automatic payment ranks a source by every type its permanent produces (a land with two basic land types or
  *   a Verge is a dual land, tapped after the basic lands, whatever the order they were played in), and first uses the
  *   sources that produce the fewest types the player's other cards need (hand, command zone; `ManaPurpose.spare`).
+ * - 213: Star Trek: a player faces a dilemma as they choose the modes of a modal spell, of a modal triggered ability or
+ *   of one of the modal activated abilities written one ability per mode (`ActivatedAbilityDef.modal`: Phoenix Down,
+ *   Insidious Fungus, the Jittes, Three Bowls of Porridge), in the turn log and as an action event; beam me up (cast
+ *   from the graveyard by returning a creature you control, then exiled) and "can't be beamed up"; the Star Trek
+ *   creature types are creature types (Borg, Vulcan, Klingon…); a bare "Station" keyword is read.
  */
-export const RULES_VERSION = 212;
+export const RULES_VERSION = 213;
 
 /** One checkpoint every N decisions (plus the last one of the game). */
 export const CHECKPOINT_EVERY = 25;

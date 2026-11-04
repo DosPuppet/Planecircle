@@ -47,6 +47,7 @@ import { countTurnEvents, logTurnEvent, objectDidThisTurn } from "./turnlog";
 import type {
   AbilityDef,
   Amount,
+  CardDef,
   CardType,
   Condition,
   DelayedTiming,
@@ -54,6 +55,7 @@ import type {
   GameState,
   InlineAbility,
   LkiSnapshot,
+  ModeDef,
   ObjectFilter,
   ObjectId,
   PendingTrigger,
@@ -529,6 +531,7 @@ function matchAction(
     case "gift":
     case "bend":
     case "crime":
+    case "dilemma":
     case "collectEvidence":
     case "scry":
       return by(ev.player) ? { player: me } : null;
@@ -771,8 +774,7 @@ function matchTrigger(s: GameState, ev: RulesEvent, t: TriggerSpec, src: Source)
       if (t.notTheirTurn && s.turn.active === ev.player) return null;
       // Modal spell (700.2): "choose one / two / up to…" or spree; not the engine's modes for overload or cleave.
       if (t.modal) {
-        const d = s.defs[s.objects[ev.stackId]?.defId ?? ""];
-        if ((d?.spell?.modes?.length ?? 0) < 2 || !MODAL_TEXT.test(d?.text ?? "")) return null;
+        if (!isModalSpell(s.defs[s.objects[ev.stackId]?.defId ?? ""])) return null;
       }
       const from = s.stack.find((x) => x.id === ev.stackId)?.cast?.from;
       if (t.notFromHand && from === "hand") return null;
@@ -1644,6 +1646,8 @@ export function processTriggers(s: GameState): boolean {
       const all = Object.values(item.targets).flat();
       if (all.length) rulesEvent(s, { e: "targeted", stackId: item.id, controller: item.controller, targets: all });
       checkCrime(s, item.controller, all);
+      // Its mode chosen as it's put on the stack (603.3c): a dilemma faced.
+      if (choseModes(t.inline ? t.inline.modes : triggeredAbility(s, t)?.modes, item.mode)) faceDilemma(s, item.controller);
       emit({
         type: "trigger",
         player: t.controller,
@@ -1838,6 +1842,26 @@ function markModeUsed(s: GameState, t: PendingTrigger): void {
   const turn = triggeredAbility(s, t)?.uniqueModes === "turn" ? s.turn.number : o.usedModes?.turn;
   const modes = turn === o.usedModes?.turn ? (o.usedModes?.modes ?? []) : [];
   o.usedModes = { modes: [...modes, t.mode], ...(turn !== undefined ? { turn } : {}) };
+}
+
+/**
+ * Facing a dilemma (Star Trek): a player chose one or more modes for a spell or ability (a modal spell as it's cast, an
+ * activated ability that is one mode of a modal one, a modal triggered ability as it's put on the stack). One dilemma
+ * whatever the number of modes chosen; none for a copy (its modes are copied, not chosen) nor when no mode is chosen.
+ */
+export function faceDilemma(s: GameState, player: PlayerId): void {
+  logTurnEvent(s, { e: "dilemma", player });
+  rulesEvent(s, { e: "dilemma", player });
+}
+
+/** Modal (700.2): two modes or more, and a choice of at least one ("choose up to one" may choose none). */
+export function choseModes(modes: readonly ModeDef[] | undefined, index: number): boolean {
+  return (modes?.length ?? 0) >= 2 && (modes?.[index]?.chosen ?? 1) > 0;
+}
+
+/** A modal spell (700.2): "choose one / two / up to…" or spree; not the engine's modes for overload or cleave. */
+export function isModalSpell(d: CardDef | undefined): boolean {
+  return (d?.spell?.modes?.length ?? 0) >= 2 && MODAL_TEXT.test(d?.text ?? "");
 }
 
 /**

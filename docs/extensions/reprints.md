@@ -1,8 +1,15 @@
 # Reprints playable in "Unlimited" (PLAN-G)
 
-Eight reprint sets released alongside the Standard sets: Special Guests (SPG), Stellar Sights (EOS), Enchanting Tales
-(WOT), Breaking News (OTP), Through the Ages (FCA), Mystical Archive (SOA), Source Material (PZA) and Jurassic World
-Collection (REX). Outside Standard, they serve the "Unlimited" format. Plan: PLAN-G (condensed in `docs/history.md`).
+Nine reprint sets released alongside the Standard sets: Special Guests (SPG), Stellar Sights (EOS), Enchanting Tales
+(WOT), Breaking News (OTP), Through the Ages (FCA), Mystical Archive (SOA), Source Material (PZA), Jurassic World
+Collection (REX) and Stardates (SDS, with Star Trek). Outside Standard, they serve the "Unlimited" format. Plan: PLAN-G
+(condensed in `docs/history.md`).
+
+**Cards the Commander pseudo-set already defines** (imported by name before the reprint set): a reprint set doesn't
+import them (`namesOfByNameSets`, `tools/import-scryfall.ts`), they keep their EDH definition, its French data and its
+original printing; the reprint's illustration is in the printings table. Stardates: Drivnod, Carnage Dominus, Hull
+Breach, Mikaeus, the Lunarch, Phyrexian Tower, Sheoldred, the Apocalypse, Shizo, Death's Storehouse, Talon Gates of
+Madara.
 
 The scripts are in `packages/cards/src/<code>/cards.ts` (helpers: `tdm/common.ts`); the rules tests in
 `packages/engine/test/<code>.test.ts`; the smoke tests in `packages/ai/test/smoke/<code>.test.ts`.

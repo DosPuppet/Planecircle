@@ -283,6 +283,7 @@ export const OWN_FILES = [
   "SPM",
   "TMT",
   "HOB",
+  "TRK",
   "SPG",
   "SOA",
   "FCA",
