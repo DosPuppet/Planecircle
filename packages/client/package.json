@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./auto-lands": "./src/decks/autoLands.ts",
+    "./deck-share": "./src/decks/share.ts",
+    "./event-sounds": "./src/audio/eventSounds.ts",
+    "./fxmap": "./src/board3d/fxmap.ts",
+    "./i18n": "./src/i18n.ts",
     "./local-game": "./src/worker/localGame.ts",
     "./protocol": "./src/protocol.ts"
   },

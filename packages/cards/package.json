@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./catalog": "./src/catalog.ts",
     "./decks": "./src/decks.ts",
     "./printings": "./src/printings.ts",
     "./tokens": "./src/tokens.ts",

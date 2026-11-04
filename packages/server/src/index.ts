@@ -10,6 +10,7 @@ import type { AddressInfo } from "node:net";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { Readable } from "node:stream";
 import { brotliCompressSync, gzipSync, constants as zlibConstants } from "node:zlib";
+import { buildCatalog } from "@mtgx/cards/catalog";
 import { msg, RULES_VERSION } from "@mtgx/engine";
 import { WebSocket, WebSocketServer } from "ws";
 import { AiPool } from "./aiPool";
@@ -357,6 +358,42 @@ function serveDir(spec: ServedDir, dir: string | undefined, req: IncomingMessage
 const BUILD = process.env.MTGX_BUILD ?? "dev";
 /** Public versions for the native client (`version.ts` `nativeInfo`): checked before it connects. */
 const NATIVE_INFO = "/native/info";
+/** The card catalog for the native client's deck builder (`@mtgx/cards/catalog`): the cards of this server. */
+const NATIVE_CATALOG = "/native/catalog.json";
+
+/** The catalog, built and compressed at its first request (about 6 MB of JSON, under 1 MB compressed). */
+let catalog: { json: Buffer; br: Buffer; gzip: Buffer; etag: string } | null = null;
+
+function nativeCatalog(req: IncomingMessage, res: ServerResponse): void {
+  if (!catalog) {
+    const json = Buffer.from(JSON.stringify(buildCatalog()));
+    catalog = {
+      json,
+      br: brotliCompressSync(json, { params: { [zlibConstants.BROTLI_PARAM_QUALITY]: 9 } }),
+      gzip: gzipSync(json),
+      etag: `"${RULES_VERSION}-${BUILD}"`,
+    };
+  }
+  const headers = {
+    ...SECURITY_HEADERS,
+    "Content-Type": "application/json",
+    "Cache-Control": "no-cache",
+    ETag: catalog.etag,
+    Vary: "Accept-Encoding",
+  };
+  if (req.headers["if-none-match"] === catalog.etag) {
+    res.writeHead(304, headers).end();
+    return;
+  }
+  const accepts = String(req.headers["accept-encoding"] ?? "");
+  const [body, encoding] = /\bbr\b/.test(accepts)
+    ? [catalog.br, "br"]
+    : /\bgzip\b/.test(accepts)
+      ? [catalog.gzip, "gzip"]
+      : [catalog.json, undefined];
+  res.writeHead(200, { ...headers, ...(encoding ? { "Content-Encoding": encoding } : {}), "Content-Length": body.length });
+  res.end(req.method === "HEAD" ? undefined : body);
+}
 
 /**
  * Server health. A direct local request (no proxy header: pm2, `deploy/update.sh`, monitoring) gets the details as JSON
@@ -419,6 +456,10 @@ export function startServer(opts: ServerOptions = {}): Promise<RunningServer> {
       res
         .writeHead(200, { ...SECURITY_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" })
         .end(`${JSON.stringify(nativeInfo(BUILD))}\n`);
+      return;
+    }
+    if (req.url === NATIVE_CATALOG) {
+      nativeCatalog(req, res);
       return;
     }
     if (req.url?.startsWith(SCRY_PREFIX)) {

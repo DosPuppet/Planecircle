@@ -31,6 +31,11 @@ export interface DtoGenOptions {
   external?: Record<string, string>;
   /** Discriminator properties, in order of preference. */
   discriminators?: string[];
+  /**
+   * Numbers are `int` (counts, life, ids, milliseconds); these properties (`Type.property`, C# type name) are fractional
+   * and become `double`. A missed one fails the client's strict tests on real traffic.
+   */
+  doubles?: string[];
   /** tsconfig whose compiler options the program uses. */
   tsconfig: string;
 }
@@ -268,6 +273,7 @@ class Generator {
       const optional = (p.flags & ts.SymbolFlags.Optional) !== 0;
       const pt = this.checker.getTypeOfSymbol(p);
       const mapped = this.csOf(pt, `${hintBase}${pascal(p.name)}`);
+      if (mapped.cs === "int" && this.opts.doubles?.includes(`${owner}.${p.name}`)) mapped.cs = "double";
       const { nullable } = mapped;
       const cs = this.qualify(mapped.cs, hidden);
       let prop = pascal(p.name);
@@ -312,7 +318,7 @@ class Generator {
   private defaultOf(cs: string): string {
     if (cs === "string") return ' = "";';
     if (cs.startsWith("List<") || cs.startsWith("Dictionary<")) return " = new();";
-    if (cs === "int" || cs === "bool" || cs === "JsonElement") return "";
+    if (cs === "int" || cs === "double" || cs === "bool" || cs === "JsonElement") return "";
     if (this.blocks.get(cs)?.includes("abstract record") || this.isUnionName(cs)) return " = null!;";
     return " = new();";
   }
@@ -471,6 +477,8 @@ export function nativeOptions(root: string): DtoGenOptions {
     namespace: "Planecircle.Core.Protocol",
     tsconfig: join(root, "tsconfig.base.json"),
     discriminators: ["type", "kind"],
+    // Seconds and volume of the enrichment's sound cues and 3D effects.
+    doubles: ["Cue.delay", "Cue.gain", "Fx3d.delay"],
     external: {
       ChoiceValue: "ChoiceValue",
       DeckEntries: "List<DeckEntry>",

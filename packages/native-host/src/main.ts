@@ -11,7 +11,8 @@ import { msg, RULES_VERSION, registerNameCatalog } from "@mtgx/engine";
 import { PROTOCOL_VERSION } from "@mtgx/server/protocol";
 import { LocalHost } from "./local";
 import { OnlineHost } from "./online";
-import { HOST_PROTOCOL, type HostIn, type HostOut } from "./protocol";
+import { HOST_PROTOCOL, type HostIn, type HostOut, type HostReply } from "./protocol";
+import { answerAsync } from "./requests";
 
 declare const MTGX_BUILD: string | undefined;
 declare const MTGX_DTO_HASH: string | undefined;
@@ -59,6 +60,17 @@ async function handle(m: HostIn): Promise<void> {
     case "online.close":
       online.close();
       return;
+    case "request": {
+      // Answered even when it fails: the client waits for its id.
+      let reply: HostReply;
+      try {
+        reply = await answerAsync(m.request);
+      } catch (e) {
+        reply = { kind: "error", message: e instanceof Error ? e.message : String(e) };
+      }
+      send({ type: "reply", id: m.id, reply });
+      return;
+    }
     case "shutdown":
       process.exit(0);
       return;

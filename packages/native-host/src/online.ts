@@ -7,6 +7,7 @@
  */
 import type { ClientMessage, ClientVersion, ServerMessage } from "@mtgx/server/protocol";
 import WebSocket from "ws";
+import { Enricher } from "./enrich";
 import type { HostOut } from "./protocol";
 
 export class OnlineHost {
@@ -30,6 +31,8 @@ export class OnlineHost {
       return;
     }
     this.socket = socket;
+    // One log per connection: a reconnection receives the whole view again, with no events.
+    const enricher = new Enricher();
     let opened = false;
     socket.on("open", () => {
       opened = true;
@@ -44,7 +47,11 @@ export class OnlineHost {
       } catch {
         return;
       }
-      this.out({ type: "online", gen, message });
+      this.out(
+        message.type === "update"
+          ? { type: "online", gen, message, enrich: enricher.enrich(message.view, message.events, message.faces) }
+          : { type: "online", gen, message },
+      );
     });
     // An error is always followed by "close", which reports it (once).
     let error = "";
