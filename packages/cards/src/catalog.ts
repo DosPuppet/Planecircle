@@ -19,6 +19,7 @@ import { canBeCommander, isGameChanger, legalityIssue } from "./decklist";
 import { DECKS, type DeckList } from "./decks";
 import { CARDS, nameCatalog } from "./index";
 import { SETS } from "./sets";
+import { TOKEN_ARTS, type TokenArt } from "./tokenImages";
 
 /** Version of the catalog's shape: advanced on any incompatible change. */
 export const CATALOG_VERSION = 1;
@@ -97,6 +98,8 @@ export interface Catalog {
   /** Nameable names ("choose a card name") and creature types. */
   names: NameCatalog;
   creatureTypes: readonly string[];
+  /** Scryfall token images, most recent sets first (the engine's tokens have none: `tokenImage` matches them). */
+  tokens: TokenArt[];
 }
 
 function face(d: CardDef): CatalogFace {
@@ -158,5 +161,6 @@ export function buildCatalog(): Catalog {
     sets: SETS.map((s) => ({ code: s.code, name: s.name, nameFr: s.nameFr, ...(s.reprint ? { reprint: true as const } : {}) })),
     names: nameCatalog(),
     creatureTypes: CREATURE_TYPES,
+    tokens: TOKEN_ARTS,
   };
 }

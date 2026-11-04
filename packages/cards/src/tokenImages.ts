@@ -4,7 +4,7 @@
  */
 import TOKENS from "../data/tokens.json";
 
-interface TokenArt {
+export interface TokenArt {
   name: string;
   typeLine: string;
   power?: number;
@@ -15,8 +15,11 @@ interface TokenArt {
   set: string;
 }
 
+/** Every Scryfall token known, most recent sets first (the native client matches them as `tokenImage` does). */
+export const TOKEN_ARTS = TOKENS as TokenArt[];
+
 const BY_NAME = new Map<string, TokenArt[]>();
-for (const t of TOKENS as TokenArt[]) {
+for (const t of TOKEN_ARTS) {
   const key = t.name.toLowerCase();
   BY_NAME.set(key, [...(BY_NAME.get(key) ?? []), t]);
 }
