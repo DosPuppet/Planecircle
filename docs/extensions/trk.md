@@ -80,3 +80,20 @@ Planets). Rules tests: `packages/engine/test/trk.test.ts`; smoke test: `packages
 - **Left for later:** Dr. Beverly Crusher (life gain triggers twice), Dr. McCoy, Surly Surgeon (a destruction replaced
   by removing +1/+1 counters and healing), Peace in Our Time ("that player can't attack this turn").
 - **Tests:** 13 rules tests ("Star Trek: white").
+
+## Sublot A2: blue cards ✅ (83 / 296)
+
+- **Cards (38):** Anthropological Mission, The Caretaker, Cetacean Ops, Cloak and Phaser, Cloistered Telepath, Consider
+  the Prime Directive, Data, New Life, Deep Space Scan, Emergency Holographic Crew, Energize, Enterprise NX-01,
+  Federation Probe, Guidance Failure, Highly Illogical, Hoshi Sato, Exolinguist, Interstellar Effigy, Jett Reno, Problem
+  Solver, Kobayashi Maru Scenario, Lieutenant Commander Data, Lt. Cmdr. Geordi La Forge, Make It So, Marooned, Melkotian
+  Adjudicator, Mr. Spock, Science Officer, Nyota Uhura, Communications, Open Communications, Romulan Bird-of-Prey, Rules
+  of Acquisition, Seven of Nine, Unassimilated, Starfleet Spanner Jockey, Subcommander T'Pol, Suurok-Class Science
+  Vessel, Suus Mahna Practitioner, Test of Priorities, Those Old Scientists, V'Ger, the Intruder, Wesley Crusher,
+  Starfleet Cadet, Zefram Cochrane, Warp Pioneer.
+- **Helpers:** `chooseTwo` (`trk/common.ts`: the pairs of `oneOrMore`, Wesley Crusher).
+- **Left for later:** Dominion Saboteur (a copy that enters with all the kinds of counters of its model), Ensign Pavel
+  Chekov (a land card of each opponent's exiled cards, playable), Gwyndala, the Progeny (Equipment tokens that become
+  copies), H.M.S. Bounty ("if you haven't begun an extra turn this game"), Scotty, Miracle Worker (granted beam me up),
+  Vulcan Mind-Meld (cards exiled face down by each player, playable by whoever exiled them).
+- **Tests:** 15 rules tests ("Star Trek: blue").

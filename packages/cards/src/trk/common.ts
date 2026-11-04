@@ -2,12 +2,12 @@
  * Star Trek (TRK) building blocks: tokens and the set's mechanics. The DSL, the common tokens and the Edge of
  * Eternities pieces (Station, Spacecraft, Planets) come from eoe/common.ts.
  */
-import { type Amount, type Condition, dsl, msg, type ObjectFilter, type TokenSpec } from "@mtgx/engine";
+import { type Amount, type Condition, dsl, type ModeDef, msg, type ObjectFilter, type TokenSpec } from "@mtgx/engine";
 import { creature } from "../fdn/common";
 
 export * from "../eoe/common";
 
-const { amount, cond, equipAbility, manaAbility, staticAbility, triggered, when } = dsl;
+const { amount, cond, equipAbility, manaAbility, oneOrMore, staticAbility, triggered, when } = dsl;
 
 /** Officer: 1/1 red creature. */
 export const OFFICER = creature("Officer", ["R"], ["Officer"], 1, 1);
@@ -114,3 +114,6 @@ export const TOTAL_POWER_8: Condition = cond.amountAtLeast(amount.totalPower({ t
  */
 export const whenYouAttackWithPower8 = (effects: Parameters<typeof triggered>[1], opts: Parameters<typeof triggered>[2] = {}) =>
   triggered(when.attackWith(1), effects, { ...opts, triggerCondition: TOTAL_POWER_8 });
+
+/** "Choose two —" (700.2): every pair of modes, in printed order (target ids must differ from one mode to the other). */
+export const chooseTwo = (...modes: Parameters<typeof oneOrMore>): ModeDef[] => oneOrMore(...modes).filter((m) => m.chosen === 2);

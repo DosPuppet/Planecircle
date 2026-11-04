@@ -13,6 +13,7 @@ import {
   attack,
   cast,
   castable,
+  castNowOf,
   idOf,
   idsOf,
   lands,
@@ -22,6 +23,7 @@ import {
   scenario,
   settle,
   settleNoBlocks,
+  untilCastNow,
 } from "./helpers";
 
 type S = GameState;
@@ -299,5 +301,244 @@ describe("Star Trek: white", () => {
       req.type === "pick" && req.options.includes(brad) ? [brad] : undefined,
     );
     expect(s.objects[brad]?.counters["+1/+1"]).toBe(2);
+  });
+});
+
+describe("Star Trek: blue", () => {
+  it("Melkotian Adjudicator and Jett Reno: a +1/+1 counter whenever you face a dilemma", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Island", 3), "Melkotian Adjudicator", "Jett Reno, Problem Solver"],
+        hand: ["Test of Priorities", "Opt"],
+        library: lands("Island", 5),
+      },
+    });
+    s = settle(act(s, "p1", { type: "cast", card: idOf(s, "p1", "hand", "Test of Priorities"), mode: 0 }));
+    s = settle(cast(s, "p1", "Opt"));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Melkotian Adjudicator")]?.counters["+1/+1"]).toBe(1);
+    expect(s.objects[idOf(s, "p1", "battlefield", "Jett Reno, Problem Solver")]?.counters["+1/+1"]).toBe(1);
+  });
+
+  it("Jett Reno: becoming tapped surveils 1, or draws with power 4 or greater", () => {
+    const run = (counters: number) => {
+      let s = scenario({
+        p1: {
+          battlefield: [{ name: "Jett Reno, Problem Solver", counters: { "+1/+1": counters } }],
+          library: lands("Island", 5),
+        },
+      });
+      s = attack(s, [idOf(s, "p1", "battlefield", "Jett Reno, Problem Solver")]);
+      s = settleNoBlocks(s);
+      return s.players.p1?.hand.length ?? 0;
+    };
+    expect(run(0)).toBe(0);
+    expect(run(3)).toBe(1);
+  });
+
+  it("Mr. Spock: each card drawn becomes two", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 1), "Mr. Spock, Science Officer"], hand: ["Opt"], library: lands("Island", 6) },
+    });
+    s = settle(cast(s, "p1", "Opt"));
+    expect(s.players.p1?.hand).toHaveLength(2);
+  });
+
+  it("Lt. Cmdr. Geordi La Forge: station puts twice as many charge counters", () => {
+    let s = scenario({
+      p1: { battlefield: ["Lt. Cmdr. Geordi La Forge", "Suurok-Class Science Vessel", "Bear Cub"] },
+    });
+    const ship = idOf(s, "p1", "battlefield", "Suurok-Class Science Vessel");
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === ship);
+    if (a?.type !== "activate") throw new Error("no station");
+    s = settle(
+      act(s, "p1", { type: "activate", source: ship, ability: a.ability, tap: [idOf(s, "p1", "battlefield", "Bear Cub")] }),
+    );
+    // Bear Cub's power 2, doubled: 4 charge counters.
+    expect(s.objects[ship]?.counters.charge).toBe(4);
+  });
+
+  it("Kobayashi Maru Scenario: a mode not chosen before at each upkeep; the last one loses the game", () => {
+    let s = scenario({ active: "p2", p1: { battlefield: ["Kobayashi Maru Scenario"], library: lands("Island", 12) } });
+    const upkeep = (cur: S, answer: string) =>
+      settle(
+        advanceUntil(cur, (x) => x.turn.active === "p1" && x.turn.step === "upkeep" && x.pending?.kind === "choice"),
+        (req) => (req.intent === "triggerMode" ? [answer] : undefined),
+      );
+    s = upkeep(s, "2");
+    expect(officers(s)).toHaveLength(2);
+    s = upkeep(s, "1");
+    s = upkeep(s, "0");
+    // Only Abandon Ship is left.
+    s = settle(advanceUntil(s, (x) => x.turn.active === "p1" && x.turn.step === "draw" && x.turn.number > 9));
+    expect(s.over).toBe(true);
+    expect(s.winner).toBe("p2");
+  });
+
+  it("Highly Illogical: mana value 2 or less; kicked, any spell", () => {
+    const run = (kicked: boolean, spell: string) => {
+      let s = scenario({
+        active: "p2",
+        p1: { battlefield: lands("Island", 4), hand: ["Highly Illogical"] },
+        p2: { battlefield: [...lands("Mountain", 5), "Forest"], hand: [spell] },
+      });
+      s = act(s, "p2", { type: "cast", card: idOf(s, "p2", "hand", spell) });
+      s = advanceUntil(s, (x) => x.pending?.kind === "priority" && x.pending.player === "p1");
+      const item = s.stack[0]?.id as string;
+      s = settle(
+        cast(s, "p1", "Highly Illogical", { kicked, mode: kicked ? 1 : 0, targets: kicked ? { k: [item] } : { t: [item] } }),
+      );
+      return idsOf(s, "p2", "graveyard", spell).length ? "countered" : "resolved";
+    };
+    expect(run(false, "Llanowar Elves")).toBe("countered");
+    expect(run(true, "Fire Elemental")).toBe("countered");
+    // Unkicked, a spell with mana value 5 isn't a legal target.
+    expect(() => run(false, "Fire Elemental")).toThrow();
+  });
+
+  it("Cloak and Phaser: costs {1} less per differently named land", () => {
+    const s = scenario({
+      p1: { battlefield: [...lands("Island", 3), "Swamp", "Plains"], hand: ["Cloak and Phaser"] },
+    });
+    // {8}{U} - 3 names = {5}{U}: five lands are not enough.
+    expect(castable(s, "p1", idOf(s, "p1", "hand", "Cloak and Phaser"))).toBe(false);
+    const t = scenario({
+      p1: { battlefield: [...lands("Island", 2), "Swamp", "Plains", "Mountain", "Forest"], hand: ["Cloak and Phaser"] },
+    });
+    // {8}{U} - 5 names = {3}{U}: six lands are enough.
+    expect(castable(t, "p1", idOf(t, "p1", "hand", "Cloak and Phaser"))).toBe(true);
+  });
+
+  it("Romulan Bird-of-Prey: hexproof and charge counters while it isn't a creature", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 1), "Romulan Bird-of-Prey"], hand: ["Opt"], library: lands("Island", 3) },
+    });
+    const ship = idOf(s, "p1", "battlefield", "Romulan Bird-of-Prey");
+    expect(chars(s, ship).keywords).toContain("hexproof");
+    s = settle(cast(s, "p1", "Opt"));
+    expect(s.objects[ship]?.counters.charge).toBe(2);
+  });
+
+  it("Nyota Uhura: a number from 0 to 10; an opponent's spell of that mana value draws a card", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Island", 3), hand: ["Nyota Uhura, Communications"], library: lands("Island", 3) },
+    });
+    s = settle(cast(s, "p1", "Nyota Uhura, Communications"), (req) =>
+      req.type === "pick" && req.options.includes("0") ? ["1"] : undefined,
+    );
+    let t = scenario({
+      active: "p2",
+      p1: { battlefield: [{ name: "Nyota Uhura, Communications" }], library: lands("Island", 3) },
+      p2: { battlefield: lands("Island", 2), hand: ["Opt"] },
+    });
+    const nyota = idOf(t, "p1", "battlefield", "Nyota Uhura, Communications");
+    t.objects[nyota] = { ...(t.objects[nyota] as NonNullable<S["objects"][string]>), chosen: { number: 1 } };
+    t = settle(cast(t, "p2", "Opt"));
+    expect(t.players.p1?.hand).toHaveLength(1);
+    expect(s.objects[idOf(s, "p1", "battlefield", "Nyota Uhura, Communications")]?.chosen?.number).toBe(1);
+  });
+
+  it("Wesley Crusher: choose two modes as it enters", () => {
+    let s = scenario({
+      p1: { battlefield: lands("Island", 4), hand: ["Wesley Crusher, Starfleet Cadet"], library: lands("Island", 3) },
+      p2: { battlefield: ["Llanowar Elves"], library: lands("Forest", 3) },
+    });
+    const elves = idOf(s, "p2", "battlefield", "Llanowar Elves");
+    s = settle(cast(s, "p1", "Wesley Crusher, Starfleet Cadet"), (req, _p, cur) => {
+      if (req.intent === "triggerMode") {
+        const two =
+          req.type === "pick"
+            ? req.options.find((o) => req.labels?.[o]?.includes("mana value 2") && req.labels?.[o]?.includes("draws two"))
+            : undefined;
+        return two ? [two] : undefined;
+      }
+      if (req.type === "pick" && req.options.includes(elves)) return [elves];
+      if (req.type === "pick" && req.options.includes("p1")) return ["p1"];
+      return pickNamed(cur, req, "Island");
+    });
+    expect(namesIn(s, s.players.p2?.hand)).toEqual(["Llanowar Elves"]);
+    expect(s.players.p1?.graveyard.length).toBe(2);
+    expect(dilemmas(s)).toBe(1);
+  });
+
+  it("Zefram Cochrane: your Spacecraft enter with two more charge counters", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Island", 3), "Zefram Cochrane, Warp Pioneer"],
+        hand: ["Suurok-Class Science Vessel"],
+        library: lands("Island", 3),
+      },
+    });
+    s = settle(cast(s, "p1", "Suurok-Class Science Vessel"));
+    expect(s.objects[idOf(s, "p1", "battlefield", "Suurok-Class Science Vessel")]?.counters.charge).toBe(2);
+  });
+
+  it("Zefram Cochrane: once each turn, an artifact spell from the top of your library", () => {
+    const s = scenario({
+      p1: {
+        battlefield: [...lands("Island", 8), "Zefram Cochrane, Warp Pioneer"],
+        library: ["Enterprise NX-01", "Enterprise NX-01"],
+      },
+    });
+    const top = s.players.p1?.library[0] as string;
+    expect(castable(s, "p1", top)).toBe(true);
+    const after = settle(act(s, "p1", { type: "cast", card: top }));
+    const next = after.players.p1?.library[0] as string;
+    expect(nameOf(after, next)).toBe("Enterprise NX-01");
+    expect(castable(after, "p1", next)).toBe(false);
+  });
+
+  it("Lieutenant Commander Data: counters for noncreature spells; remove three counters to draw", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 2), "Lieutenant Commander Data"], hand: ["Opt"], library: lands("Island", 5) },
+    });
+    const data = idOf(s, "p1", "battlefield", "Lieutenant Commander Data");
+    s = settle(cast(s, "p1", "Opt"));
+    expect(s.objects[data]?.counters["+1/+1"]).toBe(1);
+    s.objects[data] = { ...(s.objects[data] as NonNullable<S["objects"][string]>), counters: { "+1/+1": 3 } };
+    const a = legalActions(s, "p1").find((x) => x.type === "activate" && x.source === data);
+    if (a?.type !== "activate") throw new Error("no ability");
+    const hand = s.players.p1?.hand.length ?? 0;
+    s = settle(act(s, "p1", { type: "activate", source: data, ability: a.ability }));
+    expect(s.players.p1?.hand.length).toBe(hand + 1);
+    expect(s.objects[data]?.counters["+1/+1"] ?? 0).toBe(0);
+  });
+
+  it("The Caretaker: at the end step after a dilemma, casts the opponent's next nonland card for free", () => {
+    let s = scenario({
+      p1: { battlefield: [...lands("Island", 2), "The Caretaker"], hand: ["Test of Priorities"], library: lands("Island", 5) },
+      p2: { library: ["Forest", "Llanowar Elves", "Forest"] },
+    });
+    s = settle(act(s, "p1", { type: "cast", card: idOf(s, "p1", "hand", "Test of Priorities"), mode: 0 }));
+    s = advanceUntil(s, (x) => !!castNowOf(x));
+    const offered = castNowOf(s)?.cards ?? [];
+    expect(namesIn(s, offered)).toEqual(["Llanowar Elves"]);
+    s = settle(act(s, "p1", { type: "cast", card: offered[0] as string }));
+    expect(idsOf(s, "p1", "battlefield", "Llanowar Elves")).toHaveLength(1);
+    // Without a dilemma, nothing.
+    let t = scenario({
+      p1: { battlefield: [...lands("Island", 2), "The Caretaker"], hand: ["Opt"], library: lands("Island", 5) },
+      p2: { library: ["Forest", "Llanowar Elves", "Forest"] },
+    });
+    t = settle(cast(t, "p1", "Opt"));
+    t = advanceUntil(t, (x) => x.turn.active === "p2");
+    expect(t.players.p2?.library).toHaveLength(3);
+  });
+
+  it("Marooned: the enchanted creature doesn't untap and can't be beamed up", () => {
+    let s = scenario({
+      p1: {
+        battlefield: [...lands("Island", 1), ...lands("Plains", 3), "Vexing Drone"],
+        hand: ["Marooned"],
+        graveyard: ["Pure Energy"],
+      },
+    });
+    const drone = idOf(s, "p1", "battlefield", "Vexing Drone");
+    const energy = idOf(s, "p1", "graveyard", "Pure Energy");
+    expect(castable(s, "p1", energy)).toBe(true);
+    s = settle(cast(s, "p1", "Marooned", { targets: { enchant: [drone] } }), (req) => (req.intent === "may" ? [0] : undefined));
+    expect(idsOf(s, "p1", "battlefield", "Marooned")).toHaveLength(1);
+    // The only creature can't be returned: beam me up is no longer possible.
+    expect(castable(s, "p1", energy)).toBe(false);
+    expect(chars(s, drone).keywords).toContain("cantBeBeamedUp");
   });
 });
