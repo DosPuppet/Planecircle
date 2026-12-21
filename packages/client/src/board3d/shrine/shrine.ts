@@ -1,297 +1,339 @@
 /**
- * The shrine (PLAN-X): a hinoki stage over a tidal bay at night, the battlefields on it; built in code, dressed with the
- * arena's CC0 materials and models (`tools/arena-assets.json`, arena "shrine"). Loaded in a chunk of its own when this
- * arena is chosen.
+ * The shrine (PLAN-X, rebuilt in PLAN-Z): a hinoki stage over a tidal bay at night, the battlefields on it; built in
+ * code, dressed with the arena's CC0 materials and models (`tools/arena-assets.json`, arena "shrine"). Loaded in a chunk
+ * of its own when this arena is chosen.
  *
- * The plan (`plan.ts`) lays out the stage, the banks, the seabed and the landmarks around the rim. X1, the ground: the
- * terrain, the water (waves, tide, reflections), the stage, the mist and the moonlight. X2, the architecture: the torii
- * in the water and the hall behind it (the far left corner), the pagoda on its islet and the bridge to it (the far
- * right), the lanterns, tatami on the battlefields. X3, the season (`season.ts`, from the real date): the trees, the
- * bamboo, the grass, the shrubs (`trees.ts`), what falls (`fall.ts`), the snow in winter. X4, life: koi, fireflies and
- * moths (`life.ts`), the yokai (`yokai.ts`: walking ones never on the mats, flying ones rarely over the cards). X6, the
- * light moving (the user's wish): the kagaribi off the left side lights the scene's fire (`fire.ts`), clouds pass over
- * the moon (`moonlight`), fireworks burst over the bay (`fireworks.ts`). Built again when the table changes shape; animated by `update`
- * (water, tide, mist, lanterns) at the quality's rate.
+ * This module puts the parts together and runs their clock. What they share is the night (`night.ts`): the moonlight
+ * through the clouds and the boughs, the lamps (`lamps.ts`: every lantern, spirit and window, listed per cell of the
+ * ground), the noise (`noise.ts`: textures, never a hash in a shader), all read by one patch of the standard materials
+ * (`surface.ts`). Where things stand is the plan (`plan.ts`), in units of its own: `group` scales them to the table.
+ * What is painted is gathered in one mesh (`kit.ts`, `Joinery`). High and Medium draw their mist, their shade and their
+ * glow after the scene (`haze.ts`); Low has none of it and stands still.
  */
-import { Color, FogExp2, Group, type Light, type Object3D, type Scene, Vector3 } from "three";
-import type { Bounds } from "../arena";
-import type { Diorama, DioramaContext } from "../diorama";
+import { Color, type DirectionalLight, Group, type Light, Matrix4, Mesh, type Object3D, Vector3, Vector4 } from "three";
+import type { Diorama, DioramaContext, Places } from "../diorama";
+import { REFLECT } from "../planar";
 import type { Quality } from "../quality";
-import { bridge, buildingMaterials, hall, pagoda } from "./buildings";
-import { createFall, type Fall } from "./fall";
-import { createKagaribi, type Kagaribi } from "./fire";
-import { createFireworks, type Fireworks, flashSky } from "./fireworks";
-import { createGround, type Ground } from "./ground";
-import { createLanterns, type Lanterns, lanternLight } from "./lanterns";
-import { createLife, type Life } from "./life";
-import { createMist, createVeil, type Mist } from "./mist";
+import { boughsTexture } from "./boughs";
+import { bridge, pagoda, TORII, torii } from "./buildings";
+import { createFall } from "./fall";
+import { createKagaribi } from "./fire";
+import { createFireworks, flashSky } from "./fireworks";
+import { floatingFor } from "./floating";
+import { createGround } from "./ground";
+import { type HazeLook, type HazePlace, ShrinePost } from "./haze";
+import { Joinery, lacquerwork } from "./kit";
+import { candle } from "./lamps";
+import { createLanterns } from "./lanterns";
+import { createLife } from "./life";
+import { createMist } from "./mist";
+import { createNight, MOON_DIR } from "./night";
+import { createNoise } from "./noise";
 import { type ShrinePlan, shrinePlan } from "./plan";
-import { SEASONS, snowCover } from "./season";
-import { createSky, MOON_DIR, moonlight } from "./sky";
-import { createStage, lacquer, type Stage } from "./stage";
-import { dressMats, tatami } from "./tatami";
-import { createTorii } from "./torii";
-import { createVegetation, type Vegetation } from "./trees";
-import { createWater, DEEP, REFLECT, reflected, type Water } from "./water";
-import { createYokai, type Yokai } from "./yokai";
+import { SEASONS } from "./season";
+import { moonlight, skyEnvironment } from "./sky";
+import { createStage, pillars } from "./stage";
+import { surface } from "./surface";
+import { createMats } from "./tatami";
+import { createVegetation } from "./trees";
+import { createWater, DEEP, type Post, reflected } from "./water";
+import { createYokai } from "./yokai";
 
-/** The moonlight's strength in a clear sky, and the sky's fill. */
-const MOON = 1.2;
-const SKY = 0.5;
+/** The lights' strengths at rest: the moon, the sky's fill, the even light, the baked sky's reflections. */
+const LIGHT = { moon: 2.9, sky: 0.62, even: 0.05, mirror: 0.55 };
 
-/** Grid cells per world unit of the terrain, and of the water's grid, at each quality. */
-const DETAIL: Record<Quality, { ground: number; water: number; sheets: number; veil: number; plants: number; falling: number }> =
-  {
-    high: { ground: 4, water: 360, sheets: 3, veil: 2, plants: 1, falling: 280 },
-    medium: { ground: 3, water: 240, sheets: 2, veil: 1, plants: 0.7, falling: 150 },
-    low: { ground: 2, water: 140, sheets: 1, veil: 1, plants: 0.45, falling: 0 },
-  };
+/**
+ * What each quality draws: the land's grid (cells per unit), the floating lanterns, the mirror's size against the
+ * picture's (0: none), the shares of the plants and of the life, what falls from the sky, the fire's embers.
+ */
+const DETAIL: Record<
+  Quality,
+  { land: number; floating: number; mirror: number; plants: number; falling: number; embers: number; life: number }
+> = {
+  high: { land: 9, floating: 14, mirror: 0.5, plants: 1, falling: 620, embers: 60, life: 1 },
+  medium: { land: 6, floating: 10, mirror: 0, plants: 0.8, falling: 320, embers: 36, life: 0.7 },
+  low: { land: 4, floating: 6, mirror: 0, plants: 0.5, falling: 0, embers: 0, life: 0.45 },
+};
 
-/** The lights of the scene are drawn in the planar reflection too (the same lights: no shader compiled for it). */
-function lightsReflected(scene: Scene) {
-  scene.traverse((o) => {
-    if ((o as Light).isLight) o.layers.enable(REFLECT);
-  });
+const up = new Vector3(0, 1, 0);
+
+/** A part of the scenery: what it draws, how it moves. */
+interface Part {
+  object?: Object3D;
+  update?(time: number, waterY: number): void;
+  dispose(): void;
 }
 
-interface Parts {
-  plan: ShrinePlan;
-  ground: Ground;
-  water: Water;
-  stage: Stage;
-  mist: Mist;
-  /** The veil over the battlefield. */
-  veil: Mist;
-  lanterns: Lanterns;
-  vegetation: Vegetation;
-  fall: Fall | null;
-  life: Life;
-  yokai: Yokai;
-  kagaribi: Kagaribi;
-  fireworks: Fireworks;
-  /** The buildings (their geometry is theirs, their materials shared). */
-  buildings: Object3D[];
-  disposeTorii(): void;
+/** The moon's shadow map over what the camera sees of the place, no wider (its texels go to the railings' thin shadows). */
+function fitShadows(key: DirectionalLight, plan: ShrinePlan): void {
+  const cam = key.shadow.camera;
+  key.updateMatrixWorld();
+  key.target.updateMatrixWorld();
+  cam.position.copy(key.position);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld();
+  const { stage, level } = plan;
+  const p = new Vector3();
+  let [x, y] = [0, 0];
+  let [near, far] = [Number.POSITIVE_INFINITY, 0];
+  for (const px of [stage.x0 - 5, stage.x1 + 4])
+    for (const pz of [stage.z0 - 3, stage.z1 + 1])
+      for (const py of [level, 3]) {
+        cam.worldToLocal(p.set(px, py, pz).multiplyScalar(plan.unit));
+        x = Math.max(x, Math.abs(p.x));
+        y = Math.max(y, Math.abs(p.y));
+        near = Math.min(near, -p.z);
+        far = Math.max(far, -p.z);
+      }
+  Object.assign(cam, { left: -x, right: x, top: y, bottom: -y, near: Math.max(0.5, near - 1), far: far + 1 });
+  cam.updateProjectionMatrix();
 }
 
 export function createShrine(ctx: DioramaContext): Diorama {
-  const group = new Group();
-  const night = new Color("#0a1322");
-  ctx.scene.background = night;
-  ctx.scene.fog = new FogExp2(night, 0.016);
-  // Moonlight: cold, from high over the far left (the shadows fall towards you); the sky's fill, deep blue.
-  ctx.key.color.set("#b4c6ea");
-  ctx.key.intensity = MOON;
-  ctx.key.position.copy(MOON_DIR).multiplyScalar(30);
-  ctx.hemi.color.set("#36507e");
-  ctx.hemi.groundColor.set("#06090f");
-  ctx.hemi.intensity = SKY;
-  // The sky's light at rest (the fireworks' flashes go over it).
-  const skyRest = { color: ctx.hemi.color.clone(), intensity: SKY };
-  // The two lantern lights, for good (a light added later compiles every material again).
-  const lights: [ReturnType<typeof lanternLight>, ReturnType<typeof lanternLight>] = [lanternLight(), lanternLight()];
-  group.add(...lights);
-  ctx.scene.add(group);
-  lightsReflected(ctx.scene);
-  ctx.scene.remove(group);
-
-  const sky = createSky(ctx.renderer, { zenith: "#03060d", horizon: "#0f2038", glow: "#24395c", stars: 0.22 });
-  sky.dome.layers.set(REFLECT);
-  sky.dome.renderOrder = -10;
-  group.add(sky.dome);
   const look = SEASONS[ctx.season];
-  const red = lacquer(ctx.arena.materials.cedar);
-  const materials = buildingMaterials(ctx.arena.materials, red);
-  for (const m of [red, materials.tiles, materials.stone, materials.wood, materials.dark]) snowCover(m, look.snow);
-  const mats = tatami();
-  dressMats(ctx.mats, mats);
+  const group = new Group();
+  const noise = createNoise();
+  const boughs = boughsTexture(ctx.season);
+  const night = createNight(noise, boughs);
+  const u = night.uniforms;
+
+  ctx.scene.background = new Color("#040a14");
+  ctx.scene.fog = null;
+  ctx.key.color.set("#bccdf3");
+  ctx.key.intensity = LIGHT.moon;
+  ctx.hemi.color.set("#3d5f9a");
+  ctx.hemi.groundColor.set("#0a0c12");
+  ctx.hemi.intensity = LIGHT.sky;
+  const even = ctx.ambient.intensity;
+  ctx.ambient.intensity = LIGHT.even;
+  const sky = skyEnvironment(ctx.renderer, night);
+  ctx.scene.environment = sky.texture;
+  ctx.scene.environmentIntensity = LIGHT.mirror;
+  // The scene's lights light the reflection too (the same lights: no shader compiled for it).
+  ctx.scene.traverse((o) => {
+    if ((o as Light).isLight) o.layers.enable(REFLECT);
+  });
+
+  /** The moonlight and the sky's light as the water and the mist take them. */
+  const moon = new Vector3();
+  const air = new Vector3();
+  const shine = { value: 1 };
+  const flame = { value: 1 };
+  const lacquer = lacquerwork(night, { snow: look.snow, flame });
+  const floating = floatingFor(ctx.season);
+  // The sky's light at rest (the fireworks' flashes go over it).
+  const skyRest = { color: ctx.hemi.color.clone(), intensity: LIGHT.sky };
 
   let quality = ctx.quality;
-  let rim: Bounds | null = null;
-  let parts: Parts | null = null;
+  let places: Places | null = null;
+  let plan: ShrinePlan | null = null;
+  let parts: Part[] = [];
+  const haze: HazePlace = { stage: new Vector4(), deck: 0 };
+  const hazeLook: HazeLook = { moon: new Vector3(), sky: new Vector3(), fire: new Vector3(), bank: 2.2, veil: 0.2, glow: 0.035 };
 
   const clear = () => {
-    if (!parts) return;
-    group.remove(
-      parts.ground.group,
-      parts.water.mesh,
-      parts.stage.group,
-      parts.mist.group,
-      parts.veil.group,
-      parts.lanterns.group,
-      parts.vegetation.group,
-      parts.life.group,
-      parts.yokai.group,
-      parts.kagaribi.group,
-      parts.fireworks.mesh,
-      ...(parts.fall ? [parts.fall.mesh] : []),
-      ...parts.buildings,
-    );
-    parts.ground.dispose();
-    parts.water.dispose();
-    parts.stage.dispose();
-    parts.mist.dispose();
-    parts.veil.dispose();
-    parts.lanterns.dispose();
-    parts.vegetation.dispose();
-    parts.fall?.dispose();
-    parts.life.dispose();
-    parts.yokai.dispose();
-    parts.kagaribi.dispose();
-    parts.fireworks.dispose();
-    parts.disposeTorii();
-    for (const b of parts.buildings)
-      b.traverse((o) => {
-        (o as { geometry?: { dispose(): void } }).geometry?.dispose();
-      });
-    parts = null;
+    group.clear();
+    for (const p of parts) p.dispose();
+    parts = [];
+    night.lamps.clear();
   };
 
   const build = () => {
-    if (!rim) return;
+    if (!places) return;
     clear();
-    const plan = shrinePlan(rim);
+    plan = shrinePlan(places);
+    const p = plan;
     const detail = DETAIL[quality];
-    const ground = createGround(plan, ctx.arena.materials, ctx.arena.models, detail.ground, look.snow);
-    const cx = (plan.stage.x0 + plan.stage.x1) / 2;
-    const cz = (plan.stage.z0 + plan.stage.z1) / 2;
-    const water = createWater({
-      center: { x: cx, z: cz - 10 },
-      size: 90,
-      segments: detail.water,
-      level: plan.level,
-      seabed: plan.height,
-      sky: sky.environment,
+    group.scale.setScalar(p.unit);
+    group.updateMatrixWorld(true);
+    u.uUnit.value = 1 / p.unit;
+    ctx.key.position.copy(MOON_DIR).multiplyScalar(30 * p.unit);
+    fitShadows(ctx.key, p);
+    haze.stage.set(p.stage.x0, p.stage.z0, p.stage.x1, p.stage.z1);
+    haze.deck = p.deck;
+    const materials = ctx.arena.materials;
+    const works = new Joinery();
+    const m = new Matrix4();
+
+    const stage = createStage({ plan: p, works, materials, night, snow: look.snow });
+    const mats = createMats({ plan: p, works, night });
+    const ground = createGround({ plan: p, materials, models: ctx.arena.models, night, snow: look.snow, detail: detail.land });
+
+    // The pagoda on its island, its lit stories on the roofs below.
+    const tower = new Joinery();
+    const base = p.height(p.pagoda.x, p.pagoda.z) - 0.04;
+    const { lights } = pagoda(tower, look.snow);
+    const { turn, size } = p.pagoda;
+    works.take(
+      tower,
+      m
+        .makeRotationY(turn)
+        .scale(new Vector3(size, size, size))
+        .setPosition(p.pagoda.x, base, p.pagoda.z),
+    );
+    const windows = lights.map(([x, y, z]) => {
+      const at = new Vector3(x, y, z).applyAxisAngle(up, turn).multiplyScalar(size);
+      return night.lamps.add({
+        at: { x: p.pagoda.x + at.x, y: base + at.y, z: p.pagoda.z + at.z },
+        color: "#ffa04e",
+        power: 0.4,
+        reach: 1.7,
+        glow: 0.5,
+      });
     });
-    water.setPlanar(quality === "high");
-    const stage = createStage(plan, ctx.arena.materials, look.snow);
-    const mist = createMist(plan, "#a4b6d2");
-    mist.setSheets(detail.sheets);
-    const lanterns = createLanterns(plan, ctx.arena.materials, lights, look.snow);
-    const veil = createVeil(plan, lanterns.lights, detail.veil);
-    const vegetation = createVegetation(plan, ctx.arena.materials, ctx.arena.models, look, detail.plants);
-    const falling = look.falling && detail.falling ? Math.round(detail.falling * look.falling.share) : 0;
-    const fall = look.falling && falling ? createFall(plan, look.falling, falling) : null;
+    // The torii in the bay.
+    const gate = new Joinery();
+    const bed = p.height(p.torii.x, p.torii.z);
+    const tall = p.torii.size;
+    torii(gate, (p.level - bed) / tall, look.snow);
+    works.take(
+      gate,
+      m
+        .makeRotationY(p.torii.turn)
+        .scale(new Vector3(tall, tall, tall))
+        .setPosition(p.torii.x, bed, p.torii.z),
+    );
+    bridge(
+      works,
+      new Vector3(p.stage.x1 - 0.1, p.deck, p.bridge.z),
+      new Vector3(p.bridge.x, p.height(p.bridge.x, p.bridge.z) + 0.02, p.bridge.z),
+      p.level - 0.9,
+      look.snow,
+    );
+    const kagaribi = createKagaribi({ plan: p, works, night, fire: ctx.fire, embers: detail.embers });
+    const lanterns = createLanterns({ plan: p, works, lacquer, night, snow: look.snow, floating: detail.floating });
+
+    const built = new Mesh(works.build(), lacquer);
+    built.castShadow = true;
+    built.receiveShadow = true;
+
+    // What stands in the water: rings spread around it.
+    const posts: Post[] = [
+      ...pillars(p).map((s) => ({ ...s, r: 0.085 })),
+      ...ground.stones,
+      ...[-1, 1].flatMap((side) =>
+        [-0.52, 0, 0.52].map((z) => {
+          const at = new Vector3((side * TORII.span) / 2, 0, z).applyAxisAngle(up, p.torii.turn).multiplyScalar(tall);
+          return { x: p.torii.x + at.x, z: p.torii.z + at.z, r: z ? 0.08 : 0.15 };
+        }),
+      ),
+      { ...p.fire, r: 0.34 },
+    ];
+    const water = createWater({ plan: p, night, posts, floating, moon, sky: air, shine });
+    water.setMirror(detail.mirror);
+    const plants = createVegetation({ plan: p, materials, night, look, amount: detail.plants });
     const life = createLife({
-      plan,
+      plan: p,
       season: ctx.season,
       camera: ctx.camera,
       lights: lanterns.lights,
-      amount: detail.plants,
+      amount: detail.life,
       deep: new Color(DEEP),
+      night,
     });
-    const yokai = createYokai({ plan, camera: ctx.camera });
-    // X6, the light moving: the fire basket off the left side (the scene's fire light), fireworks over the bay.
-    const kagaribi = createKagaribi({
-      plan,
-      materials: ctx.arena.materials,
-      camera: ctx.camera,
-      fire: ctx.fire,
-      amount: detail.plants,
-    });
-    const fireworks = createFireworks({ plan, camera: ctx.camera, amount: detail.plants });
-    lanterns.setAnimated(quality !== "low");
-
-    // The torii in the water, its beams along the stage's side.
-    const seabed = plan.height(plan.torii.x, plan.torii.z);
-    const torii = createTorii({ span: 2.6, height: 2.2, depth: plan.level - seabed, red, snow: look.snow });
-    torii.group.position.set(plan.torii.x, seabed, plan.torii.z);
-    torii.group.rotation.y = Math.PI / 2;
-    // The hall on the beach behind it, facing it.
-    const hallGroup = hall(materials);
-    hallGroup.position.set(plan.hall.x, plan.height(plan.hall.x, plan.hall.z) - 0.04, plan.hall.z);
-    hallGroup.rotation.y = Math.PI / 2;
-    // The pagoda on its islet, the bridge to it.
-    const islet = plan.islet;
-    const isletTop = plan.height(islet.x, islet.z);
-    const pagodaGroup = pagoda(materials);
-    pagodaGroup.position.set(islet.x + 0.1, isletTop - 0.03, islet.z - 0.05);
-    pagodaGroup.rotation.y = -Math.PI / 2;
-    const bridgeGroup = bridge(
-      materials,
-      new Vector3(plan.stage.x1 - 0.12, plan.deck, plan.bridge),
-      new Vector3(islet.x - islet.r * 0.45, isletTop + 0.02, plan.bridge),
-      plan.height(plan.stage.x1 + 0.6, plan.bridge),
-    );
-    const buildings = [torii.group, hallGroup, pagodaGroup, bridgeGroup];
-    for (const o of [
-      ground.group,
-      stage.group,
-      lanterns.group,
-      vegetation.group,
-      yokai.group,
-      kagaribi.group,
-      fireworks.mesh,
-      ...buildings,
-    ])
+    const yokai = createYokai({ plan: p, camera: ctx.camera, night });
+    const fireworks = createFireworks({ plan: p, camera: ctx.camera, amount: detail.life, night });
+    for (const o of [built, ground.group, lanterns.group, plants.group, yokai.group, kagaribi.group, fireworks.mesh])
       reflected(o);
-    group.add(
-      ground.group,
-      water.mesh,
-      stage.group,
-      mist.group,
-      veil.group,
-      lanterns.group,
-      vegetation.group,
-      life.group,
-      yokai.group,
-      kagaribi.group,
-      fireworks.mesh,
-      ...buildings,
-    );
-    if (fall) group.add(fall.mesh);
-    parts = {
-      plan,
-      ground,
-      water,
-      stage,
-      mist,
-      veil,
-      lanterns,
-      vegetation,
-      fall,
-      life,
-      yokai,
-      kagaribi,
-      fireworks,
-      buildings,
-      disposeTorii: torii.dispose,
-    };
+    const still: Part[] = [];
+    if (look.falling && detail.falling) {
+      const count = Math.round(detail.falling * look.falling.share);
+      const fall = createFall({ plan: p, look: look.falling, count, night, moon, sky: air });
+      still.push({ object: fall.mesh, dispose: fall.dispose });
+    }
+    if (quality === "low") {
+      const mist = createMist({ plan: p, night, moon, sky: air });
+      still.push({ object: mist.group, dispose: mist.dispose });
+    }
+    const deck: Part = { object: stage.deck, dispose: stage.dispose };
+    group.add(...mats.meshes);
+    parts = [
+      deck,
+      mats,
+      { object: ground.group, dispose: ground.dispose },
+      { object: plants.group, dispose: plants.dispose },
+      { object: built, dispose: () => built.geometry.dispose() },
+      { object: water.mesh, update: water.update, dispose: water.dispose },
+      { object: lanterns.group, update: lanterns.update, dispose: lanterns.dispose },
+      { object: kagaribi.group, update: kagaribi.update, dispose: kagaribi.dispose },
+      { object: life.group, update: life.update, dispose: life.dispose },
+      { object: yokai.group, update: yokai.update, dispose: yokai.dispose },
+      {
+        object: fireworks.mesh,
+        update(t, waterY) {
+          const { flash, color } = fireworks.update(t, waterY);
+          flashSky(ctx.hemi, skyRest, flash, color);
+        },
+        dispose: fireworks.dispose,
+      },
+      ...still,
+      {
+        update(t) {
+          flame.value = 0.92 + 0.08 * candle(t * 0.6, 3);
+          windows.forEach((w, i) => {
+            night.lamps.shine(w, candle(t * 0.8, i * 2.2));
+          });
+        },
+        dispose() {},
+      },
+    ];
+    for (const part of parts) if (part.object) group.add(part.object);
+    tide = water;
     step(clock);
   };
 
+  let tide: { readonly tide: number } | null = null;
+  const viewer = new Vector3();
   let clock = 0;
   // Development: `?shrineTime=` pins the diorama's clock (screenshots of a given moment: a crossing, a procession).
   const pinned = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get("shrineTime") ?? Number.NaN) : Number.NaN;
   const step = (now: number) => {
-    if (!parts) return;
+    if (!plan || !tide) return;
     const time = Number.isNaN(pinned) ? now : pinned;
-    parts.water.update(time);
-    const waterY = parts.plan.level + parts.water.tide;
-    parts.ground.setWater(waterY);
-    parts.mist.update(time);
-    parts.veil.update(time);
-    parts.lanterns.update(time, waterY);
-    parts.fall?.update(time);
-    parts.life.update(time, waterY);
-    parts.yokai.update(time, waterY);
-    parts.kagaribi.update(time, waterY);
-    // Clouds pass over the moon; the fireworks flash the sky's light.
-    const moon = moonlight(time);
-    ctx.key.intensity = MOON * moon;
-    sky.setMoon(moon);
-    skyRest.intensity = SKY * (0.75 + 0.25 * moon);
-    const { flash, color } = parts.fireworks.update(time, waterY);
-    flashSky(ctx.hemi, skyRest, flash, color);
+    u.uTime.value = time;
+    const bright = moonlight(time);
+    shine.value = bright;
+    ctx.key.intensity = LIGHT.moon * bright;
+    skyRest.intensity = LIGHT.sky * (0.75 + 0.25 * bright);
+    const c = ctx.key.color;
+    moon.set(c.r, c.g, c.b).multiplyScalar(LIGHT.moon * bright);
+    air.set(skyRest.color.r, skyRest.color.g, skyRest.color.b).multiplyScalar(skyRest.intensity);
+    hazeLook.moon.copy(moon).multiplyScalar(0.11);
+    hazeLook.sky.copy(air).multiplyScalar(0.3);
+    for (const p of parts) p.update?.(time, u.uWaterY.value);
+    const f = ctx.fire.color;
+    hazeLook.fire.set(f.r, f.g, f.b).multiplyScalar((ctx.fire.intensity / plan.unit ** ctx.fire.decay) * 0.02);
+    u.uWaterY.value = plan.level + tide.tide;
+    // Where the lamps are now, listed for the shaders.
+    night.lamps.chart(viewer.copy(ctx.camera.position).divideScalar(plan.unit), u.uWaterY.value);
   };
 
   return {
     group,
     fireLit: true,
+    ownMats: true,
     fps: (q: Quality) => (q === "high" ? 60 : q === "medium" ? 30 : 0),
-    layout(r: Bounds) {
-      rim = r;
+    layout(at: Places) {
+      places = at;
       build();
+    },
+    dressCard(material) {
+      // As bright as on a plain table: the clouds and the boughs only play over them.
+      surface(material, night, { lamps: 0.55, shade: 0.4, own: 0.4 });
+    },
+    post(samples: number) {
+      return new ShrinePost(
+        ctx.renderer,
+        ctx.scene,
+        ctx.camera,
+        night,
+        noise.volume,
+        hazeLook,
+        haze,
+        { key: ctx.key, fire: ctx.fire },
+        quality,
+        samples,
+      );
     },
     update(_dt: number, time: number) {
       clock = time;
@@ -304,12 +346,13 @@ export function createShrine(ctx: DioramaContext): Diorama {
     },
     dispose() {
       clear();
+      lacquer.dispose();
       sky.dispose();
-      materials.dispose();
-      red.dispose();
-      mats.map.dispose();
-      mats.normalMap.dispose();
-      ctx.scene.fog = null;
+      night.lamps.dispose();
+      noise.dispose();
+      boughs.dispose();
+      floating.map.dispose();
+      ctx.ambient.intensity = even;
     },
   };
 }

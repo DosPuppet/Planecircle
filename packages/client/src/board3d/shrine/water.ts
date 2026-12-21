@@ -1,249 +1,315 @@
 /**
- * The bay's water (PLAN-X X1): a grid displaced by Gerstner waves (calmer where the water is shallow), a slow tide that
- * floods and uncovers the beach (the foam line follows it), fine ripples drawn per pixel that break the moon's
- * reflection into a path of glints, dark and opaque where it is deep, clear over the sand (the koi show through).
- * Built on the standard material (lights, fog, shadows and the sky's reflections come with it); at the highest quality,
- * a planar reflection of the diorama (torii, lanterns, banks), never of the cards (their layer is not drawn in it).
+ * The bay's water (PLAN-X, rewritten in PLAN-Z): a dark mirror at night. Per pixel: ripples from a tiled map of slopes
+ * (with its mipmaps: smooth far away, never a static of white pixels), rings around what stands in the water, the sky
+ * and the moon's path in them, each lamp's light drawn out on the surface; above the lowest quality, a planar
+ * reflection of the scenery (`../planar.ts`), never of the cards (their layer is not in it). Dark where it is deep,
+ * clear over the shores (the koi show through); by the season, thin ice, petals or leaves gather along the shores and
+ * the posts. A slow tide floods and uncovers the shores.
  */
 import {
-  BufferAttribute,
-  BufferGeometry,
   Color,
+  DataTexture,
+  DataUtils,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
-  MeshStandardMaterial,
   type Object3D,
+  PlaneGeometry,
+  RepeatWrapping,
+  RGBAFormat,
+  ShaderMaterial,
   type Texture,
+  UnsignedByteType,
+  Vector3,
   Vector4,
-  type WebGLProgramParametersWithUniforms,
 } from "three";
 import { planarReflection, REFLECT } from "../planar";
+import { eachLamp, WATER_REACH } from "./lamps";
+import { NIGHT_GLSL, type Night } from "./night";
+import { fractal } from "./noise";
+import type { ShrinePlan } from "./plan";
+import { NIGHT_SKY, skyUniforms } from "./sky";
 
 /** The deep water's color (what lies under it is tinted towards it). */
-export const DEEP = "#06141f";
+export const DEEP = "#04101a";
 
-export { REFLECT } from "../planar";
-
-/** Each wave: direction (degrees), wavelength, amplitude, phase speed (world units, seconds). */
-const WAVES: [number, number, number, number][] = [
-  [200, 6.5, 0.045, 0.55],
-  [245, 3.7, 0.03, 0.42],
-  [160, 2.3, 0.018, 0.33],
-  [290, 1.4, 0.01, 0.26],
-];
-
-const vertexHead = /* glsl */ `
-uniform float uTime;
-uniform float uTide;
-uniform vec4 uWave[4];
-uniform float uSpeed[4];
-attribute float aDepth;
-varying float vDepth;
-varying vec3 vWaterPos;
-
-vec3 gerstner(vec3 p, out vec3 n) {
-  vec3 o = p;
-  vec3 tx = vec3(1.0, 0.0, 0.0);
-  vec3 tz = vec3(0.0, 0.0, 1.0);
-  // Calm in the shallows, the waves die on the beach.
-  float calm = smoothstep(0.0, 0.9, aDepth + uTide);
-  for (int i = 0; i < 4; i++) {
-    vec2 d = uWave[i].xy;
-    float k = uWave[i].z;
-    float a = uWave[i].w * calm;
-    float f = k * (dot(d, p.xz) - uSpeed[i] * uTime);
-    float c = cos(f);
-    float s = sin(f);
-    o.x += d.x * a * c;
-    o.z += d.y * a * c;
-    o.y += a * s;
-    tx += vec3(-d.x * d.x * a * k * s, d.x * a * k * c, -d.x * d.y * a * k * s);
-    tz += vec3(-d.x * d.y * a * k * s, d.y * a * k * c, -d.y * d.y * a * k * s);
-  }
-  o.y += uTide;
-  n = normalize(cross(tz, tx));
-  return o;
+/** What floats on the water, by the season. */
+export interface Floating {
+  /** Its picture, tiled every `tile` units (transparent where the water shows). */
+  map: Texture;
+  tile: number;
+  /** How far from the shores it gathers (units), and how much there is on open water (0 to 1). */
+  gather: number;
+  open: number;
 }
-`;
 
-const fragmentHead = /* glsl */ `
-uniform float uTime;
-uniform float uTide;
-uniform float uRipple;
-uniform float uOpacity;
+/** Something standing in the water: a post, a rock (a circle at the water's level). */
+export interface Post {
+  x: number;
+  z: number;
+  r: number;
+}
+
+/** The tide: a slow breath of the bay, two minutes from high to high. */
+export function tideAt(time: number): number {
+  return 0.04 * Math.sin((time * 2 * Math.PI) / 120);
+}
+
+const SLOPES = 256;
+
+/** The ripples: the slopes of a tiled fractal surface (R, G), and of a finer one (B, A), about 0.5. */
+function slopeMap(): DataTexture {
+  const pixels = new Uint8Array(SLOPES * SLOPES * 4);
+  for (const [pair, surface] of [fractal(SLOPES, 1, 5, 4, 211), fractal(SLOPES, 1, 9, 4, 307)].entries()) {
+    const at = (x: number, y: number) => surface[((y + SLOPES) % SLOPES) * SLOPES + ((x + SLOPES) % SLOPES)] as number;
+    for (let y = 0; y < SLOPES; y++)
+      for (let x = 0; x < SLOPES; x++) {
+        const i = (y * SLOPES + x) * 4 + pair * 2;
+        pixels[i] = Math.max(0, Math.min(255, Math.round(127.5 + (at(x + 1, y) - at(x - 1, y)) * 1500)));
+        pixels[i + 1] = Math.max(0, Math.min(255, Math.round(127.5 + (at(x, y + 1) - at(x, y - 1)) * 1500)));
+      }
+  }
+  const t = new DataTexture(pixels, SLOPES, SLOPES, RGBAFormat, UnsignedByteType);
+  t.wrapS = RepeatWrapping;
+  t.wrapT = RepeatWrapping;
+  t.generateMipmaps = true;
+  t.minFilter = LinearMipmapLinearFilter;
+  t.magFilter = LinearFilter;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+
+const SHORE = 384;
+
+/**
+ * What the water touches, seen from above: the ground's height (R), the distance to the nearest post or rock (G, up to
+ * 1.2 units) and the way away from it (B, A).
+ */
+function shoreMap(plan: ShrinePlan, posts: Post[], extent: Vector4): DataTexture {
+  const data = new Uint16Array(SHORE * SHORE * 4);
+  const dx = (extent.z - extent.x) / SHORE;
+  const dz = (extent.w - extent.y) / SHORE;
+  const near = new Float32Array(SHORE * SHORE).fill(1.2);
+  const way = new Float32Array(SHORE * SHORE * 2);
+  for (const p of posts) {
+    const reach = p.r + 1.2;
+    const i0 = Math.max(0, Math.floor((p.x - reach - extent.x) / dx));
+    const i1 = Math.min(SHORE - 1, Math.ceil((p.x + reach - extent.x) / dx));
+    const j0 = Math.max(0, Math.floor((p.z - reach - extent.y) / dz));
+    const j1 = Math.min(SHORE - 1, Math.ceil((p.z + reach - extent.y) / dz));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const x = extent.x + (i + 0.5) * dx - p.x;
+        const z = extent.y + (j + 0.5) * dz - p.z;
+        const d = Math.hypot(x, z);
+        const k = j * SHORE + i;
+        if (d - p.r >= (near[k] as number)) continue;
+        near[k] = d - p.r;
+        way[k * 2] = d > 1e-4 ? x / d : 0;
+        way[k * 2 + 1] = d > 1e-4 ? z / d : 0;
+      }
+  }
+  for (let j = 0; j < SHORE; j++)
+    for (let i = 0; i < SHORE; i++) {
+      const k = j * SHORE + i;
+      data[k * 4] = DataUtils.toHalfFloat(plan.height(extent.x + (i + 0.5) * dx, extent.y + (j + 0.5) * dz));
+      data[k * 4 + 1] = DataUtils.toHalfFloat(near[k] as number);
+      data[k * 4 + 2] = DataUtils.toHalfFloat(way[k * 2] as number);
+      data[k * 4 + 3] = DataUtils.toHalfFloat(way[k * 2 + 1] as number);
+    }
+  const t = new DataTexture(data, SHORE, SHORE, RGBAFormat, HalfFloatType);
+  t.minFilter = LinearFilter;
+  t.magFilter = LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+const FRAGMENT = /* glsl */ `
+varying vec3 vPlace;
+uniform sampler2D uSlopes;
+uniform sampler2D uShore;
+uniform vec4 uShoreAt;
 uniform vec3 uDeep;
 uniform vec3 uShallow;
-uniform vec3 uFoam;
-varying float vDepth;
-varying vec3 vWaterPos;
-#ifdef WATER_PLANAR
+uniform vec3 uMoonLight;
+uniform vec3 uSkyLight;
+uniform float uChop;
+#ifdef FLOATING
+uniform sampler2D uFloating;
+uniform vec3 uFloatingAt;
+#endif
+#ifdef PLANAR
 uniform sampler2D uReflect;
 uniform mat4 uReflectMatrix;
-uniform float uReflectStrength;
 #endif
+${NIGHT_GLSL}
+${NIGHT_SKY}
 
-float wHash(vec2 p) {
-  p = fract(p * vec2(123.34, 456.21));
-  p += dot(p, p + 45.32);
-  return fract(p.x * p.y);
-}
-float wNoise(vec2 p) {
-  vec2 i = floor(p);
-  vec2 f = fract(p);
-  vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-// Small ripples: two layers of noise drifting across each other.
-float wRipple(vec2 p) {
-  return wNoise(p * 2.3 + uTime * vec2(0.21, 0.09)) * 0.6 + wNoise(p * 5.9 - uTime * vec2(0.12, 0.27)) * 0.4;
-}
-vec2 wSlope(vec2 p) {
-  float e = 0.04;
-  return vec2(wRipple(p + vec2(e, 0.0)) - wRipple(p - vec2(e, 0.0)), wRipple(p + vec2(0.0, e)) - wRipple(p - vec2(0.0, e))) / (2.0 * e);
-}
-`;
+void main() {
+  vec2 p = vPlace.xz;
+  vec4 shore = texture2D(uShore, (p - uShoreAt.xy) * uShoreAt.zw);
+  float depth = vPlace.y - shore.r;
+  // Three layers of ripples, their crests along the bay's width (long and flat, as water's are): a slow swell, waves
+  // across it, a shiver where the wind touches down.
+  vec2 swell = texture2D(uSlopes, p * vec2(0.031, 0.083) + uTime * vec2(0.0021, 0.0062)).rg - 0.5;
+  vec2 waves = texture2D(uSlopes, p * vec2(0.093, 0.247) + uTime * vec2(-0.0061, 0.0143)).ba - 0.5;
+  vec2 wind = texture2D(uSlopes, p * vec2(0.29, 0.81) + uTime * vec2(0.013, 0.041)).rg - 0.5;
+  float gust = smoothstep(0.38, 0.72, texture2D(uNoise, p * 0.03 + uTime * vec2(0.006, 0.003)).g);
+  vec2 slope = (swell * 0.42 + waves * 0.46 + wind * (0.1 + 0.55 * gust)) * vec2(0.45, 1.0) * uChop * smoothstep(0.0, 0.5, depth);
+  // Rings around the posts and the rocks, spreading.
+  float ring = max(0.0, 1.0 - shore.g / 1.1);
+  slope += shore.ba * sin(shore.g * 31.0 - uTime * 2.6) * ring * ring * ring * 0.22 * uChop;
 
-export interface WaterOptions {
-  /** Center and size of the grid (world units). */
-  center: { x: number; z: number };
-  size: number;
-  segments: number;
-  /** The water's level at rest. */
-  level: number;
-  /** The seabed's height (world units) at a point: the water's depth is the level less it. */
-  seabed: (x: number, z: number) => number;
-  sky: Texture;
-}
+  float still = 0.0;
+  vec4 raft = vec4(0.0);
+  #ifdef FLOATING
+  // What floats gathers along the shores and the posts, thins out on the open water, drifts.
+  float edge = min(shore.g, depth * 1.15 + 0.05);
+  float patchy = texture2D(uNoise, p * 0.09 + 0.37).g - 0.5;
+  float room = smoothstep(uFloatingAt.y, uFloatingAt.y * 0.35, edge + patchy * uFloatingAt.y * 1.1);
+  float amount = max(room, uFloatingAt.z * smoothstep(0.42, 0.7, texture2D(uNoise, p * 0.045 + uTime * 0.0008).r));
+  vec2 drift = uTime * vec2(0.004, 0.0025) + waves * 0.05;
+  raft = texture2D(uFloating, p / uFloatingAt.x + drift);
+  // Thinner towards the open water, in patches.
+  raft.a *= smoothstep(0.08, 0.6, amount);
+  still = raft.a;
+  slope *= 1.0 - 0.85 * still;
+  #endif
+
+  vec3 N = normalize(vec3(-slope.x, 1.0, -slope.y));
+  vec3 V = normalize(cameraPosition * uUnit - vPlace);
+  float facing = max(dot(N, V), 0.0);
+  // A mirror from higher up than real water is: the night shows in it.
+  float mirror = 0.34 + 0.66 * pow(1.0 - facing, 2.6);
+  vec3 R = reflect(-V, N);
+  R.y = abs(R.y);
+  vec3 seen = nightSky(R, 0.25);
+  #ifdef PLANAR
+  vec4 at = uReflectMatrix * vec4((vPlace - vec3(slope.x, 0.0, slope.y) * 1.5) / uUnit, 1.0);
+  vec4 scenery = texture2DProj(uReflect, at);
+  seen = mix(seen, scenery.rgb, clamp(scenery.a, 0.0, 1.0));
+  #endif
+
+  // The moon's path: its light on the facets turned the right way.
+  vec3 H = normalize(uMoonDir + V);
+  float nh = max(dot(N, H), 0.0);
+  float a2 = 0.0016;
+  float q = nh * nh * (a2 - 1.0) + 1.0;
+  float share = moonPass(vPlace, 3.0);
+  vec3 glade = uMoonLight * share * a2 / (3.1416 * q * q) * 0.012;
+
+  // The lamps: drawn out on the surface, and a glow in the water under them.
+  vec3 lights = vec3(0.0);
+  vec3 lit = vec3(0.0);
+  float b2 = 0.012;
+  ${eachLamp(
+    "water",
+    "p",
+    `vec3 d = uLampAt[i].xyz - vPlace;
+    float d2 = dot(d, d);
+    float reach = uLampAt[i].w * ${WATER_REACH.toFixed(2)};
+    if (d2 > reach * reach) continue;
+    vec3 L = d * inversesqrt(d2 + 1e-4);
+    vec3 light = uLampColor[i].rgb * lampFall(d2, reach);
+    float lh = max(dot(N, normalize(L + V)), 0.0);
+    float lq = lh * lh * (b2 - 1.0) + 1.0;
+    // (Not the ones hidden under the trees: they have no glow.)
+    lights += light * step(0.01, uLampColor[i].a) * b2 / (3.1416 * lq * lq) * 0.35;
+    lit += light * max(L.y, 0.0);`,
+  )}
+
+  float shallow = 1.0 - smoothstep(0.0, 1.0, depth);
+  vec3 daylight = uSkyLight + uMoonLight * share * uMoonDir.y * 0.32 + lit * 0.32;
+  vec3 body = mix(uDeep, uShallow, shallow * 0.8) * (0.35 + daylight);
+  vec3 col = body * (1.0 - mirror) + seen * mirror + glade + lights * (0.5 + mirror);
+  float alpha = mix(0.96, 0.42, shallow * shallow);
+  alpha = max(alpha, clamp(max(lights.r, glade.b), 0.0, 1.0));
+  // The water's edge: a thin broken line, breathing with the swell.
+  float line = 1.0 - smoothstep(0.0, 0.055, abs(depth - 0.03 - 0.02 * sin(uTime * 0.8 + p.x * 2.0 + p.y)));
+  line *= smoothstep(0.35, 0.65, texture2D(uNoise, p * 0.6 + uTime * 0.01).b);
+  col = mix(col, vec3(0.5, 0.58, 0.68) * daylight, line * 0.4);
+  #ifdef FLOATING
+  col = mix(col, raft.rgb * daylight, still);
+  alpha = max(alpha, still);
+  #endif
+  gl_FragColor = vec4(col, alpha);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
 
 export interface Water {
   mesh: Mesh;
-  /** The tide's current rise over the level at rest (world units). */
+  /** The tide's current rise over the level at rest. */
   readonly tide: number;
   update(time: number): void;
-  /** The planar reflection (highest quality) on or off. */
-  setPlanar(on: boolean, scale?: number): void;
+  /** The reflection of the scenery on (its size against the drawing's) or off (0). */
+  setMirror(scale: number): void;
   dispose(): void;
 }
 
-/** The tide: a slow breath of the bay (a few centimeters at the table's scale), two minutes from high to high. */
-export function tideAt(time: number): number {
-  return 0.09 * Math.sin((time * 2 * Math.PI) / 120);
-}
-
-export function createWater(o: WaterOptions): Water {
-  const n = o.segments;
-  const positions = new Float32Array((n + 1) * (n + 1) * 3);
-  const normals = new Float32Array((n + 1) * (n + 1) * 3);
-  const depth = new Float32Array((n + 1) * (n + 1));
-  for (let j = 0; j <= n; j++)
-    for (let i = 0; i <= n; i++) {
-      const k = j * (n + 1) + i;
-      const x = o.center.x + (i / n - 0.5) * o.size;
-      const z = o.center.z + (j / n - 0.5) * o.size;
-      positions.set([x, o.level, z], k * 3);
-      normals.set([0, 1, 0], k * 3);
-      depth[k] = o.level - o.seabed(x, z);
-    }
-  const index = new Uint32Array(n * n * 6);
-  for (let j = 0; j < n; j++)
-    for (let i = 0; i < n; i++) {
-      const a = j * (n + 1) + i;
-      index.set([a, a + n + 1, a + 1, a + 1, a + n + 1, a + n + 2], (j * n + i) * 6);
-    }
-  const geometry = new BufferGeometry();
-  geometry.setAttribute("position", new BufferAttribute(positions, 3));
-  geometry.setAttribute("normal", new BufferAttribute(normals, 3));
-  geometry.setAttribute("aDepth", new BufferAttribute(depth, 1));
-  geometry.setIndex(new BufferAttribute(index, 1));
-
-  const material = new MeshStandardMaterial({
-    color: "#ffffff",
-    roughness: 0.06,
-    metalness: 0,
-    envMap: o.sky,
-    envMapIntensity: 1,
-    transparent: true,
-    // Without depth: the koi, drawn after it, show through (the deck and the banks still hide them).
-    depthWrite: false,
-  });
+export function createWater(o: {
+  plan: ShrinePlan;
+  night: Night;
+  posts: Post[];
+  floating: Floating | null;
+  /** The moonlight and the sky's light (the scene's). */
+  moon: Vector3;
+  sky: Vector3;
+  shine: { value: number };
+}): Water {
+  const { plan, night } = o;
+  const { stage } = plan;
+  const cx = (stage.x0 + stage.x1) / 2;
+  const size = 90;
+  const geometry = new PlaneGeometry(size, size);
+  geometry.rotateX(-Math.PI / 2);
+  // Around the stage, where the camera sees the bay.
+  const extent = new Vector4(stage.x0 - 8.5, stage.z0 - 7, stage.x1 + 8.5, stage.z1 + 3);
+  const slopes = slopeMap();
+  const shore = shoreMap(plan, o.posts, extent);
   const uniforms = {
-    uTime: { value: 0 },
-    uTide: { value: 0 },
-    uRipple: { value: 0.12 },
-    uOpacity: { value: 0.9 },
+    ...night.uniforms,
+    ...skyUniforms(),
+    uMoonShine: o.shine,
+    uSlopes: { value: slopes },
+    uShore: { value: shore },
+    uShoreAt: { value: new Vector4(extent.x, extent.y, 1 / (extent.z - extent.x), 1 / (extent.w - extent.y)) },
     uDeep: { value: new Color(DEEP) },
-    uShallow: { value: new Color("#1d4a52") },
-    uFoam: { value: new Color("#b8c8d8") },
-    uWave: {
-      value: WAVES.map(([deg, length, amplitude]) => {
-        const r = (deg * Math.PI) / 180;
-        return new Vector4(Math.cos(r), Math.sin(r), (2 * Math.PI) / length, amplitude);
-      }),
-    },
-    uSpeed: { value: WAVES.map((w) => w[3]) },
+    uShallow: { value: new Color("#1f4a50") },
+    uMoonLight: { value: o.moon },
+    uSkyLight: { value: o.sky },
+    uChop: { value: 0.24 },
+    uFloating: { value: o.floating?.map ?? null },
+    uFloatingAt: { value: new Vector3(o.floating?.tile ?? 1, o.floating?.gather ?? 0, o.floating?.open ?? 0) },
     uReflect: { value: null as Texture | null },
     uReflectMatrix: { value: new Matrix4() },
-    uReflectStrength: { value: 0.65 },
   };
-  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader =
-      vertexHead +
-      shader.vertexShader
-        .replace(
-          "#include <beginnormal_vertex>",
-          "vec3 gNormal;\nvec3 gPos = gerstner(position, gNormal);\nvec3 objectNormal = gNormal;",
-        )
-        .replace(
-          "#include <begin_vertex>",
-          "vec3 transformed = gPos;\nvDepth = aDepth;\nvWaterPos = (modelMatrix * vec4(gPos, 1.0)).xyz;",
-        );
-    shader.fragmentShader =
-      fragmentHead +
-      shader.fragmentShader
-        .replace(
-          "#include <color_fragment>",
-          /* glsl */ `#include <color_fragment>
-        float wDepth = vDepth + uTide;
-        float wShallow = 1.0 - smoothstep(0.0, 1.3, wDepth);
-        diffuseColor.rgb = mix(uDeep, uShallow, wShallow);
-        diffuseColor.a = mix(uOpacity, 0.3, wShallow * wShallow);
-        // The foam line at the water's edge, broken, drifting.
-        float wEdge = 1.0 - smoothstep(0.0, 0.14, wDepth);
-        float wFoam = wEdge * smoothstep(0.42, 0.8, wNoise(vWaterPos.xz * 7.0 + uTime * 0.35) + wEdge * 0.35);
-        diffuseColor.rgb = mix(diffuseColor.rgb, uFoam, wFoam * 0.55);
-        diffuseColor.a = max(diffuseColor.a, wFoam * 0.75);`,
-        )
-        .replace(
-          "#include <normal_fragment_maps>",
-          /* glsl */ `#include <normal_fragment_maps>
-        vec2 wGrad = wSlope(vWaterPos.xz) * uRipple * smoothstep(0.0, 0.5, vDepth + uTide);
-        normal = normalize(normal + (viewMatrix * vec4(-wGrad.x, 0.0, -wGrad.y, 0.0)).xyz);`,
-        )
-        .replace(
-          "#include <opaque_fragment>",
-          /* glsl */ `#ifdef WATER_PLANAR
-        // The ripples break the mirror (the moon's disc into glints).
-        vec4 wProj = uReflectMatrix * vec4(vWaterPos.x - wGrad.x * 0.3, vWaterPos.y, vWaterPos.z - wGrad.y * 0.3, 1.0);
-        vec3 wMirror = texture2DProj(uReflect, wProj).rgb;
-        float wFacing = max(dot(normalize(vViewPosition), normal), 0.0);
-        float wFresnel = 0.02 + 0.98 * pow(1.0 - wFacing, 5.0);
-        outgoingLight += wMirror * wFresnel * uReflectStrength;
-        #endif
-        #include <opaque_fragment>`,
-        );
-  };
+  const material = new ShaderMaterial({
+    vertexShader: /* glsl */ `
+uniform float uUnit;
+varying vec3 vPlace;
+void main() {
+  vec4 world = modelMatrix * vec4(position, 1.0);
+  vPlace = world.xyz * uUnit;
+  gl_Position = projectionMatrix * viewMatrix * world;
+}`,
+    fragmentShader: FRAGMENT,
+    uniforms,
+    defines: o.floating ? { FLOATING: "" } : {},
+    transparent: true,
+    // Without depth: the koi, drawn after it, show through (the deck and the land still hide them).
+    depthWrite: false,
+  });
   const mesh = new Mesh(geometry, material);
-  mesh.receiveShadow = true;
-  mesh.frustumCulled = false;
-  // The first of the transparent things (fog, particles, glows are drawn over it).
+  mesh.position.set(cx, plan.level, (stage.z0 + stage.z1) / 2 - 10);
+  // The first of the transparent things.
   mesh.renderOrder = -1;
-
-  // The planar reflection (highest quality), in the plane of the water at rest and the tide.
-  const planar = planarReflection(mesh, () => o.level + tide);
-  uniforms.uReflectMatrix.value = planar.matrix;
-
   let tide = 0;
+  const planar = planarReflection(mesh, () => (plan.level + tide) * plan.unit, { bare: true });
+  uniforms.uReflectMatrix.value = planar.matrix;
   return {
     mesh,
     get tide() {
@@ -251,22 +317,24 @@ export function createWater(o: WaterOptions): Water {
     },
     update(time: number) {
       tide = tideAt(time);
-      uniforms.uTime.value = time;
-      uniforms.uTide.value = tide;
+      mesh.position.y = plan.level + tide;
     },
-    setPlanar(on: boolean, s = 0.5) {
-      const was = !!planar.texture;
-      planar.set(on, s);
-      if (on === was) return;
+    setMirror(scale: number) {
+      const on = scale > 0;
+      if (!!planar.texture !== on) {
+        if (on) material.defines.PLANAR = "";
+        else delete material.defines.PLANAR;
+        material.needsUpdate = true;
+      }
+      planar.set(on, scale);
       uniforms.uReflect.value = planar.texture;
-      material.defines = on ? { WATER_PLANAR: "" } : {};
-      material.envMapIntensity = on ? 0.7 : 1;
-      material.needsUpdate = true;
     },
     dispose() {
       planar.dispose();
       geometry.dispose();
       material.dispose();
+      slopes.dispose();
+      shore.dispose();
     },
   };
 }

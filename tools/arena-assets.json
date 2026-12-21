@@ -142,38 +142,6 @@
           "md5": "4f0ad5facbc907b88c079a1c109bf820"
         },
         {
-          "slot": "cedar",
-          "id": "japanese_cedar_planks",
-          "res": "1k",
-          "tile": 3,
-          "maps": ["diff", "nor_gl", "arm"],
-          "md5": "a88e63ae003679e2d356807c57363eaf"
-        },
-        {
-          "slot": "roof",
-          "id": "grey_roof_tiles",
-          "res": "1k",
-          "tile": 2,
-          "maps": ["diff", "nor_gl", "arm"],
-          "md5": "9a0d2c1ca66e79972c7c35cefa238cf7"
-        },
-        {
-          "slot": "stone",
-          "id": "japanese_stone_wall",
-          "res": "1k",
-          "tile": 2,
-          "maps": ["diff", "nor_gl", "arm"],
-          "md5": "b4c088dad912242317866f042ccb83ab"
-        },
-        {
-          "slot": "gravel",
-          "id": "gravel_floor",
-          "res": "1k",
-          "tile": 3,
-          "maps": ["diff", "nor_gl", "arm"],
-          "md5": "4f055e1545dcf41f347600fbb01d9ac2"
-        },
-        {
           "slot": "sand",
           "id": "coast_sand_01",
           "res": "1k",
@@ -206,51 +174,10 @@
           "md5": "c45cebb55c848a11233126f691557ca0"
         },
         {
-          "id": "fern_02",
-          "res": "1k",
-          "simplify": 0.5,
-          "md5": "cf276874d37bfb73c299504a6b355b77"
-        },
-        {
           "id": "rock_moss_set_02",
           "res": "2k",
           "simplify": 0.5,
           "md5": "6161594df6870389d65b7d95fa6461b0"
-        },
-        {
-          "id": "rock_07",
-          "res": "2k",
-          "simplify": 0.6,
-          "md5": "903924785f3c43703b77ffd692897814"
-        },
-        {
-          "id": "rock_09",
-          "res": "2k",
-          "simplify": 0.6,
-          "md5": "8b5710ab01c1e4425b898757e5cdbcf2"
-        },
-        {
-          "id": "shrub_02",
-          "res": "1k",
-          "simplify": 0.5,
-          "md5": "8f7254d279c0c49c0b3edfe260aa5c86"
-        },
-        {
-          "id": "shrub_03",
-          "res": "1k",
-          "md5": "2c1ef10ff17e23f81d29c851d1409c9a"
-        },
-        {
-          "id": "shrub_04",
-          "res": "1k",
-          "simplify": 0.5,
-          "md5": "eba22f7e018dd3d9ed951150c2092f17"
-        },
-        {
-          "id": "tree_stump_01",
-          "res": "1k",
-          "simplify": 0.5,
-          "md5": "fedfc620634a8dbaf6345413b13abe1a"
         }
       ]
     },

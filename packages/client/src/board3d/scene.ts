@@ -40,12 +40,12 @@ import type { Lang } from "../translate";
 import { type Bounds, clearOfRim, outward, propPose, tavernScale } from "./arena";
 import type { Arena, ArenaMaterial } from "./assets";
 import type { Framing } from "./camera";
-import { DIORAMAS, type Diorama, seasonNow } from "./diorama";
+import { DIORAMAS, type Diorama, type Places, seasonNow } from "./diorama";
 import type { Fx3d } from "./fxmap";
 import type { CardNode } from "./model";
 import { Springs } from "./motion";
 import { FX_COLORS, Particles } from "./particles";
-import { Post } from "./post";
+import { type BoardPost, Post } from "./post";
 import type { CardPose } from "./project";
 import { Governor, PRESETS, type Quality } from "./quality";
 import { Runes } from "./runes";
@@ -203,6 +203,7 @@ export class TableScene {
   private rimMat = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.25 });
   private edgeMat = new MeshStandardMaterial({ color: "#16130f", roughness: 0.8 });
   private hemi = new HemisphereLight("#ffffff", "#000000", 0.55);
+  private ambient = new AmbientLight("#ffffff", 0.18);
   private pool = new PointLight("#ffffff", 1, 0, 2);
   private tableGroup = new Group();
   /** The arena (W5): its props, their flames, the rim they stand around. */
@@ -211,6 +212,7 @@ export class TableScene {
   private diorama: Diorama | null = null;
   private propGroup = new Group();
   private rim: Bounds | null = null;
+  private places: Places | null = null;
   private cardGroup = new Group();
   private cards = new Map<string, { group: Group; face: Mesh; body: Mesh; rim: Mesh | null; shade: Mesh; key: string }>();
   private shadeMap = shadeTexture();
@@ -230,7 +232,7 @@ export class TableScene {
   private viewport = { w: 1, h: 1 };
   /** Light, shadows and bloom (W6): the key light casts the shadows; the governor steps the quality down. */
   private key = new DirectionalLight("#fff4e6", 1.5);
-  private post: Post | null = null;
+  private post: BoardPost | null = null;
   private governor: Governor;
   private continued = false;
   private glowColors: Record<string, string> = {};
@@ -306,7 +308,7 @@ export class TableScene {
     this.fire.shadow.normalBias = 0.03;
     this.fire.shadow.camera.near = 0.5;
     this.fire.shadow.camera.far = 70;
-    this.scene.add(this.key, this.key.target, this.fire, new AmbientLight("#ffffff", 0.18), this.hemi, this.pool);
+    this.scene.add(this.key, this.key.target, this.fire, this.ambient, this.hemi, this.pool);
     ground.receiveShadow = true;
     canvas.addEventListener("webglcontextlost", this.onContextLost);
     this.governor = new Governor(quality, (q) => this.applyQuality(q));
@@ -407,7 +409,7 @@ export class TableScene {
     this.flameShadows();
     this.diorama?.setQuality(q);
     this.post?.dispose();
-    this.post = p.bloom ? new Post(this.renderer, this.scene, this.camera, p.samples) : null;
+    this.post = p.bloom ? (this.diorama?.post?.(p.samples) ?? new Post(this.renderer, this.scene, this.camera, p.samples)) : null;
     this.post?.setSize(this.viewport.w, this.viewport.h, this.renderer.getPixelRatio());
     this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
@@ -760,6 +762,13 @@ export class TableScene {
       return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: b.x - a.x, h: b.z - a.z };
     };
     this.seats.clear();
+    const bounds = (b: ReturnType<typeof box>): Bounds => ({
+      x0: b.x - b.w / 2,
+      x1: b.x + b.w / 2,
+      z0: b.z - b.h / 2,
+      z1: b.z + b.h / 2,
+    });
+    const mats: Bounds[] = [];
     for (const seat of table.seats) {
       const z = box(seat.zone, 6);
       this.seats.set(seat.player, { x: z.x, z: z.z, w: z.w, mine: seat.mine });
@@ -767,6 +776,9 @@ export class TableScene {
       const mat = new Mesh(new ExtrudeGeometry(roundedRect(z.w, z.h, 0.18), { depth: 0.015, bevelEnabled: false }), this.mat);
       mat.rotateX(-Math.PI / 2);
       mat.position.set(z.x, -0.015, z.z);
+      mat.userData.mat = true;
+      mat.visible = !this.diorama?.ownMats;
+      mats.push(bounds(z));
       this.tableGroup.add(mat);
     }
     // Rim: four rails around the battlefields.
@@ -791,7 +803,8 @@ export class TableScene {
       m.position.set(x, height / 2 - 0.02, z);
       this.tableGroup.add(m);
     }
-    this.rim = { x0: outer.x - outer.w / 2, x1: outer.x + outer.w / 2, z0: outer.z - outer.h / 2, z1: outer.z + outer.h / 2 };
+    this.rim = bounds(outer);
+    this.places = { rim: this.rim, mats, piles: table.seats.map((s) => bounds(box(s.piles, 6))) };
     // The key light's shadows cover the table and its props.
     const reach = Math.max(outer.w, outer.h) / 2 + 6;
     const cam = this.key.shadow.camera;
@@ -804,7 +817,7 @@ export class TableScene {
     cam.updateProjectionMatrix();
     for (const child of this.tableGroup.children) child.receiveShadow = true;
     this.placeFire();
-    if (this.rim) this.diorama?.layout(this.rim);
+    this.diorama?.layout(this.places);
     this.renderer.shadowMap.needsUpdate = true;
     this.placeProps();
     // The pool's light falls off with the square of its height: the same light on the table whatever its size.
@@ -898,6 +911,7 @@ export class TableScene {
       camera: this.camera,
       key: this.key,
       hemi: this.hemi,
+      ambient: this.ambient,
       fire: this.fire,
       mats: this.mat,
       arena,
@@ -905,7 +919,10 @@ export class TableScene {
       season: seasonNow(),
     });
     this.scene.add(this.diorama.group);
-    if (this.rim) this.diorama.layout(this.rim);
+    if (this.diorama.ownMats) for (const child of this.tableGroup.children) if (child.userData.mat) child.visible = false;
+    for (const card of this.cards.values()) this.diorama.dressCard?.(card.face.material as MeshStandardMaterial);
+    this.diorama.dressCard?.(this.edgeMat);
+    if (this.places) this.diorama.layout(this.places);
     this.applyQuality(this.governor.level);
   }
 
@@ -984,7 +1001,9 @@ export class TableScene {
       let card = this.cards.get(n.uid);
       if (!card) {
         const g = this.geometry(n.pose.h / n.pose.w);
-        const face = new Mesh(g.face, new MeshStandardMaterial({ roughness: 0.55, metalness: 0 }));
+        const material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+        this.diorama?.dressCard?.(material);
+        const face = new Mesh(g.face, material);
         const body = new Mesh(g.body, this.edgeMat);
         face.castShadow = true;
         face.receiveShadow = true;

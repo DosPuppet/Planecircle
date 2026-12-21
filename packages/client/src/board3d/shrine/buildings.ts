@@ -1,257 +1,252 @@
 /**
- * The shrine's buildings (PLAN-X X2): a three-story pagoda on the islet, the hall on the left beach (a Shinto honden:
- * crossed chigi and katsuogi logs on its ridge, a straw rope across its front), the arched bridge (taiko-bashi) from
- * the stage to the islet. Built from the kit, a mesh per material; small, as a diorama's are, and placed where the
- * camera sees them whole (the far corners).
+ * The shrine's buildings (PLAN-X X2, rebuilt in PLAN-Z), each from its parts into one mesh for all (`kit.ts`): the
+ * five-story pagoda, its windows lit; the great torii standing in the water, after Itsukushima's; the arched bridge
+ * (taiko-bashi) from the stage to the pagoda's island. Their heights are for this camera: it looks down at them, so
+ * the stories are tall and the eaves short enough for the lit windows to show under each roof.
  */
-import {
-  BoxGeometry,
-  type BufferGeometry,
-  CatmullRomCurve3,
-  CylinderGeometry,
-  DoubleSide,
-  Group,
-  LatheGeometry,
-  type Material,
-  Mesh,
-  MeshStandardMaterial,
-  SphereGeometry,
-  TubeGeometry,
-  Vector2,
-  Vector3,
-} from "three";
-import type { ArenaMaterial } from "../assets";
-import { tiledMaterial } from "./ground";
-import { merged, placed, roof } from "./kit";
+import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, Vector2, Vector3 } from "three";
+import { curvedBeam, Joinery, PAINTS, snowRidge, swept, type Triple, tiledRoof, tube } from "./kit";
 
-export interface Materials {
-  red: MeshStandardMaterial;
-  plaster: MeshStandardMaterial;
-  tiles: MeshStandardMaterial;
-  wood: MeshStandardMaterial;
-  dark: MeshStandardMaterial;
-  bronze: MeshStandardMaterial;
-  stone: MeshStandardMaterial;
-  straw: MeshStandardMaterial;
-  paper: MeshStandardMaterial;
-  dispose(): void;
+const TURNS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2);
+
+/** Each story of the pagoda: half its walls' width, its walls' height. */
+const STORIES: [number, number][] = [
+  [0.47, 0.46],
+  [0.42, 0.37],
+  [0.375, 0.35],
+  [0.33, 0.34],
+  [0.285, 0.33],
+];
+const OVERHANG = 0.36;
+
+export interface Pagoda {
+  /** Its height, to the tip of the spire. */
+  height: number;
+  /** Before the lit windows of each story, over the front left corner (their light on the roof below). */
+  lights: Triple[];
 }
 
-export function buildingMaterials(arena: Record<string, ArenaMaterial>, red: MeshStandardMaterial): Materials {
-  const tiles = tiledMaterial(arena.roof, 0.6, "#8c939c");
-  const wood = tiledMaterial(arena.cedar, 1.2, "#9a8470");
-  const stone = tiledMaterial(arena.stone, 1, "#a7a296");
-  const own = [
-    tiles,
-    wood,
-    stone,
-    new MeshStandardMaterial({ color: "#e8e1d1", roughness: 0.92 }),
-    new MeshStandardMaterial({ color: "#23180f", roughness: 0.7 }),
-    new MeshStandardMaterial({ color: "#7a6232", roughness: 0.35, metalness: 0.85 }),
-    new MeshStandardMaterial({ color: "#c9b27a", roughness: 0.95 }),
-    new MeshStandardMaterial({ color: "#f4f1ea", roughness: 0.8, side: DoubleSide }),
-  ];
-  const [, , , plaster, dark, bronze, straw, paper] = own as MeshStandardMaterial[];
-  return {
-    red,
-    plaster: plaster as MeshStandardMaterial,
-    tiles,
-    wood,
-    dark: dark as MeshStandardMaterial,
-    bronze: bronze as MeshStandardMaterial,
-    stone,
-    straw: straw as MeshStandardMaterial,
-    paper: paper as MeshStandardMaterial,
-    dispose() {
-      for (const m of own) m.dispose();
-    },
-  };
-}
-
-/** Meshes from parts sorted by material: one mesh each, casting and taking shadows. */
-function assemble(parts: Map<Material, BufferGeometry[]>): Group {
-  const group = new Group();
-  for (const [material, geometries] of parts) {
-    if (!geometries.length) continue;
-    const mesh = new Mesh(merged(geometries), material);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    group.add(mesh);
-  }
-  return group;
-}
-
-function parts(): {
-  map: Map<Material, BufferGeometry[]>;
-  add(m: Material, g: BufferGeometry): void;
-} {
-  const map = new Map<Material, BufferGeometry[]>();
-  return {
-    map,
-    add(m, g) {
-      const list = map.get(m) ?? [];
-      list.push(g);
-      map.set(m, list);
-    },
-  };
-}
-
-/** The pagoda: a stone base, three stories narrowing upwards, each with its brackets and its roof, the bronze spire. */
-export function pagoda(m: Materials): Group {
-  const p = parts();
-  p.add(m.stone, placed(new BoxGeometry(1.15, 0.14, 1.15), [0, 0.07, 0]));
-  p.add(m.stone, placed(new BoxGeometry(0.4, 0.07, 0.25), [0, 0.035, 0.68]));
-  let y = 0.14;
-  for (const [i, b] of [0.34, 0.29, 0.24].entries()) {
-    const h = i === 0 ? 0.32 : 0.26;
-    p.add(m.plaster, placed(new BoxGeometry(2 * b, h, 2 * b), [0, y + h / 2, 0]));
-    for (const [sx, sz] of [
-      [-1, -1],
-      [-1, 1],
-      [1, -1],
-      [1, 1],
+/** The pagoda from y = 0, facing +z. */
+export function pagoda(j: Joinery, snow: number): Pagoda {
+  const m = new Matrix4();
+  const lights: Triple[] = [];
+  // Two steps of stone, a stair before the door.
+  j.box(PAINTS.stone, [1.62, 0.1, 1.62], [0, 0.05, 0]);
+  j.box(PAINTS.stone, [1.36, 0.1, 1.36], [0, 0.14, 0]);
+  for (let k = 0; k < 3; k++) j.box(PAINTS.stone, [0.42, 0.06, 0.1], [0, 0.03 + k * 0.055, 0.98 - k * 0.09]);
+  let y = 0.19;
+  STORIES.forEach(([b, h], i) => {
+    const wall = new Joinery();
+    // One face: its posts, its beams, three bays of lit paper behind a lattice (a door in the middle of the first).
+    const bay = (2 * b) / 3;
+    wall.box(PAINTS.plaster, [2 * b - 0.02, h, 0.02], [0, h / 2, b - 0.02]);
+    for (const x of [-b, -b / 3, b / 3]) wall.box(PAINTS.red, [0.05, h, 0.05], [x, h / 2, b]);
+    for (const [at, size] of [
+      [0.03, 0.05],
+      [h * 0.8, 0.04],
+      [h - 0.02, 0.05],
     ] as const)
-      p.add(m.red, placed(new BoxGeometry(0.05, h, 0.05), [sx * b, y + h / 2, sz * b]));
-    for (const [sx, sz, turn] of [
-      [0, 1, 0],
-      [0, -1, 0],
-      [1, 0, Math.PI / 2],
-      [-1, 0, Math.PI / 2],
-    ] as const) {
-      // A door on each face, a red frame, a dark panel.
-      p.add(
-        m.red,
-        placed(new BoxGeometry(0.2, h * 0.72, 0.012), [sx * (b + 0.004), y + h * 0.4, sz * (b + 0.004)], [0, turn, 0]),
-      );
-      p.add(
-        m.dark,
-        placed(new BoxGeometry(0.15, h * 0.62, 0.014), [sx * (b + 0.006), y + h * 0.38, sz * (b + 0.006)], [0, turn, 0]),
-      );
+      wall.box(PAINTS.red, [2 * b + 0.04, size, 0.035], [0, at, b + 0.004]);
+    for (const k of [-1, 0, 1]) {
+      const x = k * bay;
+      if (i === 0 && k === 0) {
+        for (const s of [-1, 1]) {
+          wall.box(PAINTS.redDark, [bay * 0.36, h * 0.7, 0.02], [x + s * bay * 0.19, h * 0.42, b]);
+          for (let r = 0; r < 4; r++)
+            wall.box(PAINTS.gold, [0.016, 0.016, 0.012], [x + s * bay * 0.19, h * (0.18 + r * 0.15), b + 0.014]);
+        }
+        continue;
+      }
+      wall.box(PAINTS.window, [bay * 0.72, h * 0.62, 0.012], [x, h * 0.44, b - 0.004]);
+      for (let v = -2; v <= 2; v++)
+        wall.box(PAINTS.woodDark, [0.011, h * 0.62, 0.012], [x + v * bay * 0.15, h * 0.44, b + 0.006]);
+      wall.box(PAINTS.woodDark, [bay * 0.72, 0.012, 0.012], [x, h * 0.44, b + 0.007]);
     }
-    p.add(m.red, placed(new BoxGeometry(2 * b + 0.05, 0.045, 2 * b + 0.05), [0, y + h, 0]));
-    // The brackets (masugumi) under the eaves.
-    p.add(m.dark, placed(new BoxGeometry(2 * b + 0.16, 0.05, 2 * b + 0.16), [0, y + h + 0.045, 0]));
-    p.add(m.wood, placed(new BoxGeometry(2 * b + 0.26, 0.03, 2 * b + 0.26), [0, y + h + 0.085, 0]));
-    p.add(
-      m.tiles,
-      placed(roof({ eaveX: b + 0.34, eaveZ: b + 0.34, ridge: 0, height: 0.24, thickness: 0.035, lift: 0.08 }), [
-        0,
-        y + h + 0.1,
-        0,
-      ]),
+    // The brackets under the eaves, three steps out.
+    for (const [out, at, p] of [
+      [0.05, h + 0.012, PAINTS.plaster],
+      [0.11, h + 0.04, PAINTS.red],
+      [0.19, h + 0.068, PAINTS.redDark],
+    ] as const)
+      wall.box(p, [2 * (b + out), 0.03, 0.06], [0, at, b + out - 0.03]);
+    // The gallery of an upper story, on the roof below.
+    if (i > 0) {
+      const r = b + 0.1;
+      wall.box(PAINTS.woodDark, [2 * r, 0.02, 0.1], [0, 0.0, r - 0.05]);
+      for (const at of [0.045, 0.085]) wall.box(PAINTS.red, [2 * r + 0.05, 0.014, 0.014], [0, at, r]);
+      for (let k = 0; k < 6; k++) wall.box(PAINTS.red, [0.014, 0.095, 0.014], [-r + (k / 6) * 2 * r, 0.045, r]);
+    }
+    for (const turn of TURNS) j.take(wall.copy(), m.makeRotationY(turn).setPosition(0, y, 0));
+    lights.push([-b - 0.16, y + h * 0.45, b + 0.2]);
+    const last = i === STORIES.length - 1;
+    const next = STORIES[i + 1];
+    const eaves = y + h + 0.06;
+    const height = last ? 0.36 : 0.17;
+    tiledRoof(
+      j,
+      { eave: b + OVERHANG, inner: last ? 0.035 : (next as [number, number])[0] + 0.03, height, lift: 0.075 },
+      [0, eaves, 0],
+      snow,
+      i + 1,
     );
-    y += h + 0.2;
+    y = eaves + height + (last ? 0 : 0.005);
+  });
+  // The spire (sōrin): its base, the bowl, the nine rings, the water flame, the jewel.
+  j.box(PAINTS.bronze, [0.15, 0.08, 0.15], [0, y + 0.02, 0]);
+  j.add(PAINTS.bronze, new SphereGeometry(0.075, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), [0, y + 0.06, 0]);
+  j.add(PAINTS.bronze, new CylinderGeometry(0.012, 0.018, 0.74, 8), [0, y + 0.45, 0]);
+  for (let k = 0; k < 9; k++) {
+    const r = 0.068 - k * 0.0035;
+    j.add(PAINTS.gold, new CylinderGeometry(r, r, 0.014, 16), [0, y + 0.2 + k * 0.047, 0]);
   }
-  // The spire (sōrin): a base, nine rings, the water flame, the jewel.
-  const top = y - 0.02;
-  p.add(m.bronze, placed(new BoxGeometry(0.13, 0.06, 0.13), [0, top + 0.03, 0]));
-  p.add(m.bronze, placed(new CylinderGeometry(0.014, 0.018, 0.62, 8), [0, top + 0.37, 0]));
-  for (let i = 0; i < 9; i++)
-    p.add(m.bronze, placed(new CylinderGeometry(0.05 - i * 0.002, 0.05 - i * 0.002, 0.012, 14), [0, top + 0.12 + i * 0.045, 0]));
-  p.add(m.bronze, placed(new SphereGeometry(0.035, 12, 8), [0, top + 0.7, 0], [0, 0, 0], [1, 1.3, 1]));
-  return assemble(p.map);
+  for (const turn of [0, Math.PI / 2])
+    j.add(PAINTS.gold, new CylinderGeometry(0.001, 0.05, 0.13, 4), [0, y + 0.7, 0], [0, turn, 0], [1, 1, 0.25]);
+  j.add(PAINTS.gold, new SphereGeometry(0.026, 12, 8), [0, y + 0.79, 0]);
+  j.add(PAINTS.gold, new SphereGeometry(0.018, 10, 8), [0, y + 0.84, 0], [0, 0, 0], [1, 1.5, 1]);
+  return { height: y + 0.87, lights };
 }
 
-/** The hall (facing +z): a stone base, a veranda, white walls between red posts, its roof, the ridge's crossed boards. */
-export function hall(m: Materials): Group {
-  const p = parts();
-  p.add(m.stone, placed(new BoxGeometry(1.35, 0.13, 1.0), [0, 0.065, 0]));
-  p.add(m.wood, placed(new BoxGeometry(1.2, 0.03, 0.86), [0, 0.16, 0]));
-  for (let i = 0; i < 3; i++)
-    p.add(m.stone, placed(new BoxGeometry(0.4, 0.045, 0.1), [0, 0.022 + i * 0.045, 0.55 + (2 - i) * 0.08]));
-  const h = 0.42;
-  p.add(m.plaster, placed(new BoxGeometry(1.0, h, 0.62), [0, 0.175 + h / 2, -0.02]));
-  // Lattice doors on the front, dark.
-  for (const x of [-0.3, 0, 0.3]) p.add(m.dark, placed(new BoxGeometry(0.24, h * 0.75, 0.012), [x, 0.175 + h * 0.42, 0.296]));
-  for (const x of [-0.5, -0.15, 0.15, 0.5])
-    for (const z of [-0.33, 0.29]) p.add(m.red, placed(new BoxGeometry(0.05, h, 0.05), [x, 0.175 + h / 2, z]));
-  p.add(m.red, placed(new BoxGeometry(1.06, 0.05, 0.7), [0, 0.175 + h, -0.02]));
-  p.add(m.dark, placed(new BoxGeometry(1.14, 0.05, 0.78), [0, 0.175 + h + 0.05, -0.02]));
-  const roofY = 0.175 + h + 0.075;
-  p.add(
-    m.tiles,
-    placed(roof({ eaveX: 0.8, eaveZ: 0.58, ridge: 0.38, height: 0.4, thickness: 0.04, lift: 0.06 }), [0, roofY, -0.02]),
-  );
-  // The ridge: its beam, five katsuogi logs across it, the chigi crossed at each end.
-  const ridgeY = roofY + 0.4;
-  p.add(m.dark, placed(new BoxGeometry(0.86, 0.05, 0.07), [0, ridgeY + 0.01, -0.02]));
-  for (let i = 0; i < 5; i++)
-    p.add(
-      m.wood,
-      placed(new CylinderGeometry(0.025, 0.025, 0.16, 8), [-0.32 + i * 0.16, ridgeY + 0.055, -0.02], [Math.PI / 2, 0, 0]),
+/** The torii's size: between its pillars, its height over the water. */
+export const TORII = { span: 2.15, height: 2.5 };
+
+/**
+ * The great torii along x, its foot at y = 0, the water `depth` above it: two pillars like trunks, each braced by two
+ * legs with their caps; the tie beam and its wedges; the double lintel, black over vermilion, curving up at its ends;
+ * the plaque; a straw rope across it with its paper streamers.
+ */
+export function torii(j: Joinery, depth: number, snow: number): void {
+  const { span, height } = TORII;
+  const half = span / 2;
+  const top = depth + height * 0.86;
+  const tie = depth + height * 0.63;
+  for (const side of [-1, 1]) {
+    const x = side * half;
+    // The pillar: a trunk, wider at its foot, leaning in a little.
+    const trunk = tube(
+      [0, 0.25, 0.5, 0.75, 1].map((u) => new Vector3(x - side * 0.05 * u, top * u, 0)),
+      (u) => 0.155 - 0.045 * u,
+      16,
     );
-  for (const x of [-0.42, 0.42])
-    for (const lean of [-0.5, 0.5])
-      p.add(m.wood, placed(new BoxGeometry(0.02, 0.3, 0.05), [x, ridgeY + 0.08, -0.02 + lean * 0.12], [lean, 0, 0]));
-  // The straw rope (shimenawa) across the front, its paper streamers.
-  const rope = new CatmullRomCurve3([new Vector3(-0.5, 0.52, 0.33), new Vector3(0, 0.46, 0.36), new Vector3(0.5, 0.52, 0.33)]);
-  p.add(m.straw, new TubeGeometry(rope, 16, 0.022, 6, false));
-  for (const x of [-0.25, 0, 0.25])
-    p.add(m.paper, placed(new BoxGeometry(0.03, 0.09, 0.004), [x, 0.43 - Math.abs(x) * 0.12, 0.365]));
-  return assemble(p.map);
+    j.add(PAINTS.red, trunk);
+    for (const z of [-0.52, 0.52]) {
+      const legH = depth + height * 0.4;
+      j.add(PAINTS.red, new CylinderGeometry(0.068, 0.085, legH, 12), [x, legH / 2, z]);
+      j.box(PAINTS.black, [0.24, 0.035, 0.24], [x, legH + 0.045, z]);
+      j.box(PAINTS.red, [0.17, 0.05, 0.17], [x, legH + 0.005, z]);
+      if (snow) j.add(PAINTS.snow, snowRidge(0.24, 0.22, 0.055 * snow, 0, 5 + z), [x, legH + 0.06, z]);
+      j.add(PAINTS.black, new CylinderGeometry(0.09, 0.094, 0.13, 12), [x, depth + 0.03, z]);
+    }
+    for (const y of [depth + height * 0.13, depth + height * 0.33]) {
+      j.box(PAINTS.red, [0.075, 0.075, 1.24], [x, y, 0]);
+      for (const z of [-0.63, 0.63]) j.box(PAINTS.gold, [0.08, 0.08, 0.018], [x, y, z]);
+    }
+    j.add(PAINTS.black, new CylinderGeometry(0.162, 0.168, 0.17, 16), [x, depth + 0.05, 0]);
+    // The ring under the lintel, the wedges of the tie beam.
+    j.add(PAINTS.red, new CylinderGeometry(0.15, 0.125, 0.07, 16), [x - side * 0.05, top - 0.02, 0]);
+    for (const w of [-1, 1])
+      j.box(PAINTS.black, [0.05, 0.075, 0.12], [x - side * 0.035 + w * 0.13, tie + 0.075, 0], [0, 0, w * 0.12]);
+  }
+  j.box(PAINTS.red, [span + 0.62, 0.15, 0.1], [0, tie, 0]);
+  for (const side of [-1, 1]) j.box(PAINTS.gold, [0.02, 0.16, 0.11], [side * (half + 0.315), tie, 0]);
+  j.add(PAINTS.red, curvedBeam(span + 0.8, 0.11, 0.17, 0.09), [0, top + 0.06, 0]);
+  j.add(PAINTS.red, curvedBeam(span + 0.98, 0.05, 0.22, 0.12), [0, top + 0.135, 0]);
+  j.add(PAINTS.black, curvedBeam(span + 1.12, 0.09, 0.3, 0.17), [0, top + 0.2, 0]);
+  if (snow) j.add(PAINTS.snow, snowRidge(span + 1.06, 0.3, 0.085 * snow, 0.15, 3), [0, top + 0.242, 0]);
+  if (snow) j.add(PAINTS.snow, snowRidge(span + 0.5, 0.1, 0.04 * snow, 0, 9), [0, tie + 0.075, 0]);
+  // The strut and the plaque, dark blue framed in gold.
+  j.box(PAINTS.red, [0.1, top - tie, 0.085], [0, (top + tie) / 2, 0]);
+  const plaque = (top + tie) / 2 + 0.02;
+  j.box(PAINTS.gold, [0.27, 0.36, 0.04], [0, plaque, 0.065], [-0.12, 0, 0]);
+  j.box(PAINTS.black, [0.21, 0.3, 0.03], [0, plaque, 0.078], [-0.12, 0, 0]);
+  for (const [w, h, x, y] of [
+    [0.09, 0.012, 0, 0.09],
+    [0.012, 0.15, 0, 0.03],
+    [0.11, 0.012, 0, 0.02],
+    [0.08, 0.012, 0, -0.06],
+    [0.012, 0.05, -0.035, -0.09],
+    [0.012, 0.05, 0.035, -0.09],
+  ] as const)
+    j.box(PAINTS.gold, [w, h, 0.012], [x, plaque + y, 0.093 - y * 0.12], [-0.12, 0, 0]);
+  // The straw rope, sagging, thick in its middle, and its streamers (shide).
+  const sag = (x: number) => tie - 0.17 - 0.16 * (1 - (x / half) ** 2);
+  const rope = new CatmullRomCurve3(
+    [-1, -0.6, -0.2, 0.2, 0.6, 1].map((u) => new Vector3(u * (half - 0.1), sag(u * half), 0.06)),
+  ).getPoints(26);
+  j.add(
+    PAINTS.straw,
+    tube(rope, (u) => 0.03 + 0.032 * Math.sin(Math.PI * u), 8),
+  );
+  for (const x of [-0.62, -0.21, 0.21, 0.62]) {
+    let y = sag(x) - 0.05;
+    for (let k = 0; k < 3; k++) {
+      j.box(PAINTS.paper, [0.07, 0.075, 0.006], [x + (k % 2 ? 0.035 : 0), y - 0.03, 0.085 + k * 0.008], [0.06, 0, 0.1]);
+      y -= 0.062;
+    }
+    if (Math.abs(x) < 0.3) continue;
+    j.add(PAINTS.straw, new CylinderGeometry(0.012, 0.035, 0.12, 7), [x * 0.62, sag(x * 0.62) - 0.09, 0.07]);
+  }
+}
+
+/** A bronze finial (giboshi) on a post's top, at y = 0. */
+export function finial(): LatheGeometry {
+  const profile = [
+    [0, 0],
+    [0.05, 0],
+    [0.052, 0.025],
+    [0.036, 0.04],
+    [0.05, 0.062],
+    [0.056, 0.088],
+    [0.046, 0.115],
+    [0.02, 0.142],
+    [0, 0.165],
+  ].map(([x, y]) => new Vector2(x, y));
+  return new LatheGeometry(profile, 14);
 }
 
 /**
- * The arched bridge along +x from `from` (on the stage's deck) to `to` (on the islet): its planks rising in an arc,
- * red railings on both sides with bronze finials at their ends, two pairs of legs into the water.
+ * The arched bridge along +x from `from` (the stage's deck) to `to` (the island): its planks rising in an arc,
+ * vermilion railings with bronze finials at their ends, two pairs of legs down to the ground.
  */
-export function bridge(m: Materials, from: Vector3, to: Vector3, seabed: number): Group {
-  const p = parts();
+export function bridge(j: Joinery, from: Vector3, to: Vector3, ground: number, snow: number): void {
   const length = to.x - from.x;
-  const arch = 0.18 + length * 0.07;
-  const width = 0.5;
-  const n = 14;
+  const arch = 0.16 + length * 0.12;
+  const width = 0.62;
+  const n = 16;
+  const red = swept(PAINTS.red);
   const at = (t: number) => new Vector3(from.x + length * t, from.y + (to.y - from.y) * t + arch * Math.sin(Math.PI * t), from.z);
   for (let i = 0; i < n; i++) {
     const a = at(i / n);
     const b = at((i + 1) / n);
     const mid = a.clone().add(b).multiplyScalar(0.5);
     const tilt = Math.atan2(b.y - a.y, b.x - a.x);
-    p.add(m.wood, placed(new BoxGeometry(a.distanceTo(b) + 0.004, 0.035, width), [mid.x, mid.y, mid.z], [0, 0, tilt]));
+    const step = a.distanceTo(b);
+    j.box(i % 2 ? PAINTS.wood : PAINTS.woodDark, [step * 0.94, 0.04, width], [mid.x, mid.y, mid.z], [0, 0, tilt]);
+    if (snow) j.box(PAINTS.snow, [step * 0.98, 0.018, width * 0.8], [mid.x, mid.y + 0.026, mid.z], [0, 0, tilt]);
     for (const side of [-1, 1]) {
-      p.add(
-        m.red,
-        placed(
-          new BoxGeometry(a.distanceTo(b) + 0.01, 0.03, 0.04),
-          [mid.x, mid.y + 0.27, mid.z + side * (width / 2 - 0.02)],
-          [0, 0, tilt],
-        ),
-      );
-      p.add(
-        m.red,
-        placed(
-          new BoxGeometry(a.distanceTo(b) + 0.01, 0.02, 0.03),
-          [mid.x, mid.y + 0.14, mid.z + side * (width / 2 - 0.02)],
-          [0, 0, tilt],
-        ),
-      );
-      if (i % 2 === 0 || i === n - 1) {
-        const q = i === n - 1 ? b : a;
-        p.add(m.red, placed(new BoxGeometry(0.04, 0.28, 0.04), [q.x, q.y + 0.14, q.z + side * (width / 2 - 0.02)]));
-      }
+      const z = mid.z + side * (width / 2 - 0.02);
+      j.box(red, [step + 0.012, 0.07, 0.05], [mid.x, mid.y - 0.03, mid.z + side * (width / 2 + 0.01)], [0, 0, tilt]);
+      j.box(red, [step + 0.012, 0.036, 0.05], [mid.x, mid.y + 0.3, z], [0, 0, tilt]);
+      j.box(red, [step + 0.012, 0.02, 0.03], [mid.x, mid.y + 0.19, z], [0, 0, tilt]);
+      // Snow left on the middle of the hand rails, narrower than they are.
+      if (snow && i > 2 && i < n - 3) j.box(PAINTS.snow, [step + 0.012, 0.02, 0.036], [mid.x, mid.y + 0.326, z], [0, 0, tilt]);
+      if (i % 3 === 1) j.box(red, [0.034, 0.3, 0.034], [mid.x, mid.y + 0.15, z]);
     }
   }
-  const finial = new LatheGeometry(
-    [
-      [0, 0],
-      [0.035, 0],
-      [0.035, 0.015],
-      [0.045, 0.05],
-      [0.02, 0.09],
-      [0, 0.11],
-    ].map(([x, y]) => new Vector2(x, y)),
-    10,
-  );
-  for (const q of [at(0), at(1)])
-    for (const side of [-1, 1]) p.add(m.bronze, placed(finial.clone(), [q.x, q.y + 0.28, q.z + side * (width / 2 - 0.02)]));
-  finial.dispose();
-  for (const t of [0.3, 0.7]) {
+  for (const t of [0, 1]) {
     const q = at(t);
     for (const side of [-1, 1]) {
-      const h = q.y - seabed;
-      p.add(m.red, placed(new CylinderGeometry(0.035, 0.04, h, 8), [q.x, seabed + h / 2, q.z + side * (width / 2 - 0.05)]));
+      const z = q.z + side * (width / 2 - 0.02);
+      j.box(PAINTS.red, [0.07, 0.44, 0.07], [q.x, q.y + 0.17, z]);
+      j.box(PAINTS.black, [0.078, 0.05, 0.078], [q.x, q.y + 0.4, z]);
+      j.add(PAINTS.gold, finial(), [q.x, q.y + 0.41, z]);
     }
-    p.add(m.red, placed(new BoxGeometry(0.05, 0.04, width), [q.x, q.y - 0.06, q.z]));
   }
-  return assemble(p.map);
+  for (const t of [0.28, 0.72]) {
+    const q = at(t);
+    for (const side of [-1, 1]) {
+      const h = q.y - ground;
+      j.add(PAINTS.red, new CylinderGeometry(0.04, 0.05, h, 10), [q.x, ground + h / 2, q.z + side * (width / 2 - 0.06)]);
+    }
+    j.add(PAINTS.red, new BoxGeometry(0.06, 0.05, width + 0.06), [q.x, q.y - 0.09, q.z]);
+  }
 }

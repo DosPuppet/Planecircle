@@ -1,7 +1,8 @@
 /**
  * The bay's life (PLAN-X X4): koi circling the stage under the surface (kohaku, ogon, shōwa, tanchō; their tails waving,
- * drawn through the water with its tint), fireflies over the banks in summer, moths around the lanterns but in winter.
- * Instanced; the flying things keep to the banks, the water and the walkway's edges, never lingering over the cards.
+ * drawn through the water with its tint, lit by the lanterns they pass), fireflies over the shores in summer, moths
+ * around the lanterns but in winter. Instanced; the flying things keep to the shores, the water and the walkway's edges,
+ * never lingering over the cards.
  */
 import {
   AdditiveBlending,
@@ -28,12 +29,14 @@ import {
 } from "three";
 import type { Season } from "../diorama";
 import { merged, placed } from "./kit";
+import type { Night } from "./night";
 import { loop } from "./paths";
 import { noise, type ShrinePlan } from "./plan";
+import { surface } from "./surface";
 
 /**
- * How far from the stage's edge the koi swim (world units): beyond its pillars, short of the torii's legs and between
- * the bridge's pillars.
+ * How far from the stage's edge the koi swim (diorama units): beyond its pillars, short of the torii's legs and of the
+ * fire's rock, between the bridge's pillars.
  */
 export const KOI_RING: [number, number] = [0.55, 0.75];
 
@@ -182,6 +185,7 @@ export function createLife(o: {
   amount: number;
   /** The water's deep color (the koi are tinted by it). */
   deep: Color;
+  night: Night;
 }): Life {
   const { plan, camera } = o;
   const group = new Group();
@@ -202,7 +206,6 @@ export function createLife(o: {
   // and direction, wandering a little off it.
   const geometry = koiGeometry();
   owned.push(geometry);
-  const time = { value: 0 };
   const perVariety = Math.max(1, Math.round(3 * o.amount));
   const koi: { mesh: InstancedMesh; fish: { offset: number; speed: number; start: number; depth: number; phase: number }[] }[] =
     VARIETIES.map((variety, vi) => {
@@ -215,21 +218,23 @@ export function createLife(o: {
         opacity: 0.82,
         side: DoubleSide,
         // At night they are pale shapes under the water: a little light of their own.
-        emissive: new Color(variety.skin).multiplyScalar(0.12),
+        emissive: new Color(variety.skin).multiplyScalar(0.1),
       });
       material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-        shader.uniforms.uTime = time;
         shader.uniforms.uDeep = { value: o.deep };
-        shader.vertexShader = `uniform float uTime;\nattribute float aPhase;\n${shader.vertexShader.replace(
+        // `uTime`: the night's (`surface` declares it).
+        shader.vertexShader = `attribute float aPhase;\n${shader.vertexShader.replace(
           "#include <begin_vertex>",
           // The tail sweeps from side to side, more towards its end.
           "#include <begin_vertex>\nfloat kBack = clamp((0.06 - transformed.x) / 0.33, 0.0, 1.0);\ntransformed.z += sin(uTime * 6.0 + aPhase - transformed.x * 16.0) * 0.035 * kBack * kBack;",
         )}`;
         shader.fragmentShader = `uniform vec3 uDeep;\n${shader.fragmentShader.replace(
           "#include <opaque_fragment>",
-          "outgoingLight = mix(outgoingLight, uDeep, 0.32);\n#include <opaque_fragment>",
+          "outgoingLight = mix(outgoingLight, uDeep, 0.3);\n#include <opaque_fragment>",
         )}`;
       };
+      material.customProgramCacheKey = () => "shrine-koi";
+      surface(material, o.night);
       const phases = new Float32Array(perVariety);
       // Each variety its own copy of the body, for its fish's phases.
       const body = geometry.clone();
@@ -285,15 +290,21 @@ export function createLife(o: {
   fireflies.instanceColor = new InstancedBufferAttribute(new Float32Array(Math.max(1, fireflyCount) * 3), 3);
   fireflies.renderOrder = 4;
   fireflies.frustumCulled = false;
+  const { headland, island, islets } = plan.mounds;
+  const lands = [headland, island, island, headland, ...islets];
   const flies = Array.from({ length: fireflyCount }, (_, i) => {
-    const side = i % 2 ? 1 : -1;
-    const z = plan.stage.z0 - 1.5 + noise(i, 3) * (plan.stage.z1 - plan.stage.z0 + 1.5);
-    const walkway = i % 9 === 0;
-    const x = walkway
-      ? side < 0
-        ? plan.stage.x0 + 0.2
-        : plan.stage.x1 - 0.2
-      : plan.shore(side as -1 | 1, z) + side * (noise(i, 7) * 1.4 - 0.9);
+    // Around the shores; one in nine along the walkway's sides.
+    if (i % 9 === 0)
+      return {
+        x: i % 2 ? plan.stage.x0 + 0.2 : plan.stage.x1 - 0.2,
+        z: plan.stage.z0 + noise(i, 3) * (plan.stage.z1 - plan.stage.z0),
+        y: plan.deck + 0.1,
+        phase: noise(i, 11) * 50,
+      };
+    const m = lands[i % lands.length] as (typeof lands)[number];
+    const a = noise(i, 3) * Math.PI * 2;
+    const x = m.x + Math.cos(a) * (m.rx + 0.8 * noise(i, 7));
+    const z = m.z + Math.sin(a) * (m.rz + 0.8 * noise(i, 13));
     return { x, z, y: Math.max(plan.level, plan.height(x, z)) + 0.15, phase: noise(i, 11) * 50 };
   });
   owned.push(fireflies);
@@ -321,7 +332,6 @@ export function createLife(o: {
   return {
     group,
     update(t: number, waterY: number) {
-      time.value = t;
       for (const { mesh, fish } of koi) {
         fish.forEach((f, i) => {
           const path = loopAt(f.offset);
@@ -343,7 +353,8 @@ export function createLife(o: {
           f.z + 0.4 * Math.cos(t * 0.17 + f.phase),
         );
         fireflies.setMatrixAt(i, m.compose(v, camera.quaternion, s.setScalar(0.1 + 0.12 * blink)));
-        fireflies.setColorAt(i, c.setScalar(0.15 + 0.85 * blink));
+        // Bright enough to bloom at the height of their blink.
+        fireflies.setColorAt(i, c.setScalar(0.12 + 3 * blink));
       });
       if (fireflyCount) {
         fireflies.instanceMatrix.needsUpdate = true;

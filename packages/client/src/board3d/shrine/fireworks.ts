@@ -2,8 +2,9 @@
  * Fireworks over the bay (PLAN-X X6, hanabi): a show every `SHOW_EVERY` seconds, rockets rising from the water and
  * bursting into chrysanthemums (kiku) of one color or golden willows (shidare) that trail down. They burst above the
  * far corners, where the camera sees them whole, and over the far bay, seen in the water's reflection (the highest
- * quality); each burst flashes its color over the scene through the sky's light. Every spark's place is a function of
- * the time alone (no state: any frame rate, and `?shrineTime=` shows a given moment). Instanced: one draw call.
+ * quality); each burst flashes its color over the scene: through the sky's light, and as a lamp of the night (on the
+ * water, the snow, in the mist). Every spark's place is a function of the time alone (no state: any frame rate, and
+ * `?shrineTime=` shows a given moment). Instanced: one draw call.
  */
 import {
   AdditiveBlending,
@@ -19,6 +20,7 @@ import {
   PlaneGeometry,
   Vector3,
 } from "three";
+import type { Night } from "./night";
 import { noise, type ShrinePlan } from "./plan";
 
 /** A show every this many seconds, the first soon after the board opens. */
@@ -82,8 +84,12 @@ export function showBursts(plan: ShrinePlan, sparks: number) {
     const center =
       where === "far"
         ? new Vector3(cx + (u - 0.5) * hw * 1.2, plan.level + 3 + w, plan.stage.z0 - 2.4 - w)
-        : // Low and close beside the far corners: the camera sees nothing much higher (its view's top edge).
-          new Vector3(cx + side * (hw + 1.1 + u * 0.5), plan.level + 1.7 + w * 0.5, plan.stage.z0 + 1.6 + noise(i, 7) * 1.4);
+        : // Low and close beside the far corners, clear of the torii and the pagoda: the camera sees nothing much higher.
+          new Vector3(
+            cx + side * (hw + (side < 0 ? 0.1 : 0.65) + u * 0.45),
+            plan.level + 1.55 + w * 0.45,
+            plan.stage.z0 - 0.1 + noise(i, 7) * (side < 0 ? 0.5 : 1.1),
+          );
     const color = new Color(kind === "shidare" ? GOLD : (COLORS[i % COLORS.length] as string));
     // The sparks' directions: spread over a sphere, the same every show.
     const dirs = Array.from({ length: sparks }, (_, k) => {
@@ -105,10 +111,11 @@ export interface Fireworks {
   dispose(): void;
 }
 
-export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera; amount: number }): Fireworks {
-  const { plan, camera } = o;
+export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera; amount: number; night: Night }): Fireworks {
+  const { plan, camera, night } = o;
   const texture = sparkTexture();
-  const material = new MeshBasicMaterial({ map: texture, blending: AdditiveBlending, depthWrite: false, transparent: true });
+  // Written in the depth: the mist stops at each spark (it would cover them, as thick as on the water behind).
+  const material = new MeshBasicMaterial({ map: texture, blending: AdditiveBlending, alphaTest: 0.22, transparent: true });
   const geometry = new PlaneGeometry(1, 1);
   const sparks = Math.max(16, Math.round(SPARKS * o.amount));
   // Up to three bursts at once, each spark with its trail of two; the rockets.
@@ -126,13 +133,16 @@ export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera
   const c = new Color();
   const white = new Color("#ffffff");
   const flashColor = new Color();
+  // Two flashes at once at most: the last burst's and the one before.
+  const lamps = [0, 1].map(() => night.lamps.add({ at: { x: 0, y: 6, z: 0 }, color: "#ffffff", power: 1, reach: 8, glow: 2.2 }));
   return {
     mesh,
     update(time: number, waterY: number) {
       let n = 0;
       let flash = 0;
+      for (const l of lamps) night.lamps.shine(l, 0);
       const show = time - FIRST >= 0 ? (time - FIRST) % SHOW_EVERY : -1;
-      for (const b of bursts) {
+      for (const [i, b] of bursts.entries()) {
         const age = show - b.at;
         if (show < 0 || age < 0 || age > RISE + b.life) continue;
         if (age < RISE) {
@@ -141,8 +151,8 @@ export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera
           for (let k = 0; k < 4 && n < max; k++) {
             const f = Math.max(0, age - k * 0.05) / RISE;
             p.lerpVectors(launch, b.center, 1 - (1 - f) ** 2);
-            mesh.setMatrixAt(n, m.compose(p, camera.quaternion, s.setScalar(0.07 - k * 0.012)));
-            mesh.setColorAt(n++, c.set(GOLD).multiplyScalar(1 - k * 0.22));
+            mesh.setMatrixAt(n, m.compose(p, camera.quaternion, s.setScalar(0.09 - k * 0.015)));
+            mesh.setColorAt(n++, c.set(GOLD).multiplyScalar(4 * (1 - k * 0.22)));
           }
           continue;
         }
@@ -154,6 +164,10 @@ export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera
           flash = f;
           flashColor.copy(b.color);
         }
+        const lamp = lamps[i % 2] as number;
+        const glow = 9 * Math.exp(-t * 3.2) + 1.6 * fade * fade;
+        night.lamps.move(lamp, b.center.x, b.center.y, b.center.z);
+        night.lamps.tint(lamp, b.color, glow);
         // Each spark and two fading points behind it (its trail).
         for (const d of b.dirs) {
           for (let k = 0; k < 3 && n < max; k++) {
@@ -162,13 +176,13 @@ export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera
             const twinkle = b.kind === "kiku" && t > b.life * 0.6 ? 0.5 + 0.5 * Math.sin(time * 40 + n) : 1;
             // White hot at first, then the burst's color.
             const hot = Math.exp(-t * 6);
-            mesh.setMatrixAt(n, m.compose(p, camera.quaternion, s.setScalar((0.1 - k * 0.025) * (0.6 + 0.4 * fade))));
+            mesh.setMatrixAt(n, m.compose(p, camera.quaternion, s.setScalar((0.13 - k * 0.03) * (0.6 + 0.4 * fade))));
             mesh.setColorAt(
               n++,
               c
                 .copy(b.color)
                 .lerp(white, hot)
-                .multiplyScalar(fade * twinkle * (1 - k * 0.3)),
+                .multiplyScalar(fade * twinkle * (1 - k * 0.3) * (4.5 + 9 * hot)),
             );
           }
         }
@@ -189,6 +203,6 @@ export function createFireworks(o: { plan: ShrinePlan; camera: PerspectiveCamera
 
 /** Lights the scene's sky with a burst's flash (over its own light at rest). */
 export function flashSky(hemi: HemisphereLight, rest: { color: Color; intensity: number }, flash: number, color: Color): void {
-  hemi.intensity = rest.intensity + 0.45 * flash;
-  hemi.color.copy(rest.color).lerp(color, Math.min(1, flash));
+  hemi.intensity = rest.intensity + 0.4 * flash;
+  hemi.color.copy(rest.color).lerp(color, 0.6 * Math.min(1, flash));
 }

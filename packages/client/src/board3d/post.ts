@@ -14,7 +14,15 @@ const THRESHOLD = 1;
 const STRENGTH = 0.24;
 const RADIUS = 0.22;
 
-export class Post {
+/** What draws the board's image after the scene: this one, or a diorama's own (the shrine's mist and grade). */
+export interface BoardPost {
+  /** Size of the drawing (CSS px; the renderer's pixel ratio applies). */
+  setSize(width: number, height: number, pixelRatio: number): void;
+  render(): void;
+  dispose(): void;
+}
+
+export class Post implements BoardPost {
   private composer: EffectComposer;
   private bloom: UnrealBloomPass;
 
@@ -28,7 +36,6 @@ export class Post {
     this.composer.addPass(new OutputPass());
   }
 
-  /** Size of the drawing (CSS px; the renderer's pixel ratio applies). */
   setSize(width: number, height: number, pixelRatio: number): void {
     this.composer.setPixelRatio(pixelRatio);
     this.composer.setSize(width, height);

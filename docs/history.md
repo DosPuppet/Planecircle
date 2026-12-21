@@ -460,3 +460,13 @@ with Japanese instruments; the neon city: synthwave). `npm run music` copies the
 Safari needs to play audio), and `Board3D` plays its arena's track in a loop through the page's audio context, faded in
 and out, its volume in the drawer while it plays (M mutes it with the sound effects). Silent in the interface tests;
 checked once in Chromium (each arena's track, the slider, M, back to the lobby); `server/test/music.test.ts`.
+
+## 23. PLAN-Z: the shrine rebuilt (2026-12-21)
+
+The user asked to rework the shrine arena into something more impressive: volume, mist, light on objects, textures. The scene was rebuilt in code around the same rules (placed for the table's camera, yokai never on the mats, readable cards, the season of the real date). Plan and figures: `docs/plans/PLAN-Z.md`; conventions: `docs/ui.md` ("The shrine").
+
+- **Light:** every lantern, spirit flame and lit window lights what stands around it (up to 64 lamps, listed per cell of the ground in a small texture, no three.js light added); the moon comes through the clouds and the boughs; shade where things meet, in High.
+- **Mist:** a volume marched through against the scene's depth, lit by the moon and the lamps, in place of flat sheets. The old one's blocks came from a hash of floats computed in the shader, which some graphics drivers round differently from one cell to the next: every noise is now a texture computed on the CPU.
+- **Scenery:** the great torii and the pagoda composed in the far corners, a headland and its garden pine, islets, a dark mirror of a bay with ice, petals, lotus or leaves by the season, tatami laid as a checkerboard with brocade and lacquer.
+- **Cost:** on the RTX 4080, a frame in High takes 1.9 ms instead of 7.4, in Medium 1.1 instead of 3.7; on an AMD Radeon 780M, 10.8 ms in High instead of 13.7, and about as much as before in Medium (5.7) and Low (4.5); about half the script everywhere. The scene is built once at load instead of twice, and its download goes from 18 to 9 MB.
+- **Shared code:** a diorama may draw its own mats, light the cards and bring its own post-processing (`diorama.ts`); the tavern and the neon city look the same.

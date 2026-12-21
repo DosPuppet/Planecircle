@@ -1,31 +1,45 @@
 /**
- * What falls on the shrine (PLAN-X X3): sakura petals in spring, momiji leaves in autumn, snow in winter, drifting with
- * the wind, swaying and turning as they fall, gone at the ground or the water and falling again from above. Few over
- * the battlefields (most start outside them): the cards stay readable. Instanced: one draw call; none in Low (a still
+ * What falls on the shrine (PLAN-X X3, PLAN-Z): cherry petals in spring, maple leaves in autumn, snow in winter,
+ * drifting with the wind, swaying and turning, gone at the deck or the water and falling again from above. Each one's
+ * place is a function of the time, worked out in its shader with the light it gets on the way: the moon's, and the
+ * lanterns' as it passes them. Few over the battlefields: the cards stay readable. One draw call; none in Low (a still
  * diorama).
  */
 import {
   CanvasTexture,
   Color,
   DoubleSide,
-  DynamicDrawUsage,
   InstancedBufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  MeshStandardMaterial,
+  InstancedBufferGeometry,
+  Mesh,
   PlaneGeometry,
-  Quaternion,
+  ShaderMaterial,
   SRGBColorSpace,
-  Vector3,
+  type Vector3,
+  Vector4,
 } from "three";
+import { OUT } from "./fire";
+import { eachLamp } from "./lamps";
+import { NIGHT_GLSL, type Night } from "./night";
+import { hash } from "./noise";
 import type { ShrinePlan } from "./plan";
 import type { SeasonLook } from "./season";
 import { mapleLeaf } from "./trees";
 
-/** Share of the falling things allowed to start over the battlefields. */
-export const OVER_TABLE = 0.12;
+type Falling = NonNullable<SeasonLook["falling"]>;
 
-function sprite(kind: "petal" | "leaf" | "snow"): CanvasTexture {
+/** Share of the falling things that come down over the battlefields. */
+export const OVER_TABLE = 0.12;
+/** They start this high over the deck. */
+const HIGH = 4.4;
+
+const KINDS: Record<Falling["kind"], { size: number; speed: number; drift: number; turn: number }> = {
+  snow: { size: 0.052, speed: 0.24, drift: 1.1, turn: 0.4 },
+  petal: { size: 0.085, speed: 0.26, drift: 1.6, turn: 1.7 },
+  leaf: { size: 0.15, speed: 0.32, drift: 1.5, turn: 1.5 },
+};
+
+function sprite(kind: Falling["kind"]): CanvasTexture {
   const c = document.createElement("canvas");
   c.width = 64;
   c.height = 64;
@@ -36,12 +50,12 @@ function sprite(kind: "petal" | "leaf" | "snow"): CanvasTexture {
     // A momiji leaf, its stem down; its veins a little darker than the tint.
     mapleLeaf(g, 32, 38, 30, -Math.PI / 2, "rgba(150, 130, 120, 0.7)");
   } else if (kind === "snow") {
-    const r = g.createRadialGradient(32, 32, 0, 32, 32, 30);
+    const r = g.createRadialGradient(32, 32, 0, 32, 32, 31);
     r.addColorStop(0, "rgba(255,255,255,1)");
-    r.addColorStop(0.6, "rgba(255,255,255,0.8)");
+    r.addColorStop(0.4, "rgba(255,255,255,0.75)");
     r.addColorStop(1, "rgba(255,255,255,0)");
     g.fillStyle = r;
-    g.arc(32, 32, 30, 0, Math.PI * 2);
+    g.fillRect(0, 0, 64, 64);
   } else {
     // A sakura petal: an oval notched at its tip.
     g.moveTo(32, 60);
@@ -49,90 +63,136 @@ function sprite(kind: "petal" | "leaf" | "snow"): CanvasTexture {
     g.lineTo(32, 14);
     g.lineTo(38, 6);
     g.bezierCurveTo(54, 8, 60, 44, 32, 60);
+    g.fill();
   }
-  if (kind !== "leaf") g.fill();
   const t = new CanvasTexture(c);
   t.colorSpace = SRGBColorSpace;
   return t;
 }
 
+/** Where each one starts (x, z), before the wind takes it: `OVER_TABLE` of them at most over the battlefields. */
+export function births(plan: ShrinePlan, count: number, drift: number): [number, number][] {
+  const { stage, rim } = plan;
+  const area = { x0: stage.x0 - 6, x1: stage.x1 + 5, z0: stage.z0 - 4.5, z1: stage.z1 + 1 };
+  return Array.from({ length: count }, (_, i): [number, number] => {
+    for (let k = 0; ; k++) {
+      const x = area.x0 + hash(i, k, 1, 61) * (area.x1 - area.x0);
+      const z = area.z0 + hash(i, k, 2, 61) * (area.z1 - area.z0);
+      const over = x + drift > rim.x0 && x < rim.x1 && z > rim.z0 && z < rim.z1;
+      if (!over || i < count * OVER_TABLE || k > 40) return [x, z];
+    }
+  });
+}
+
 export interface Fall {
-  mesh: InstancedMesh;
-  update(time: number): void;
+  mesh: Mesh;
   dispose(): void;
 }
 
-export function createFall(plan: ShrinePlan, look: NonNullable<SeasonLook["falling"]>, count: number): Fall {
+export function createFall(o: {
+  plan: ShrinePlan;
+  look: Falling;
+  count: number;
+  night: Night;
+  /** The moonlight and the sky's light now. */
+  moon: Vector3;
+  sky: Vector3;
+}): Fall {
+  const { plan, look, count, night } = o;
+  const kind = KINDS[look.kind];
   const texture = sprite(look.kind);
-  const material = new MeshStandardMaterial({
-    map: texture,
-    side: DoubleSide,
-    roughness: 0.8,
-    ...(look.kind === "snow" ? { transparent: true, depthWrite: false } : { alphaTest: 0.4 }),
+  const quad = new PlaneGeometry(1, 1);
+  const geometry = new InstancedBufferGeometry();
+  geometry.index = quad.index;
+  geometry.setAttribute("position", quad.getAttribute("position"));
+  geometry.setAttribute("uv", quad.getAttribute("uv"));
+  const born = new Float32Array(count * 4);
+  const tint = new Float32Array(count * 3);
+  const c = new Color();
+  births(plan, count, kind.drift).forEach(([x, z], i) => {
+    born.set([x, z, hash(i, 3, 0, 61), hash(i, 4, 0, 61)], i * 4);
+    c.set(look.colors[i % look.colors.length] as string);
+    tint.set([c.r, c.g, c.b], i * 3);
   });
-  const geometry = new PlaneGeometry(1, 1);
-  const mesh = new InstancedMesh(geometry, material, count);
-  mesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(count * 3), 3);
+  geometry.setAttribute("aBorn", new InstancedBufferAttribute(born, 4));
+  geometry.setAttribute("aTint", new InstancedBufferAttribute(tint, 3));
+  geometry.instanceCount = count;
+  const { stage } = plan;
+  const material = new ShaderMaterial({
+    vertexShader: /* glsl */ `
+attribute vec4 aBorn;
+attribute vec3 aTint;
+uniform vec4 uStage;
+uniform float uDeck;
+uniform vec4 uKind;
+uniform vec3 uMoonLight;
+uniform vec3 uSkyLight;
+varying vec2 vUv;
+varying vec4 vLit;
+${NIGHT_GLSL}
+void main() {
+  vUv = uv;
+  float speed = uKind.y * (0.7 + 0.6 * aBorn.w);
+  float age = fract(uTime * speed / ${HIGH.toFixed(1)} + aBorn.z);
+  float t = uTime + aBorn.z * 97.0;
+  vec3 p = vec3(aBorn.x + uKind.z * age, 0.0, aBorn.y);
+  p.x += 0.13 * sin(t * 1.1 + aBorn.w * 31.0) + 0.05 * sin(t * 2.7);
+  p.z += 0.1 * cos(t * 0.9 + aBorn.w * 17.0);
+  bool inside = p.x > uStage.x && p.x < uStage.z && p.z > uStage.y && p.z < uStage.w;
+  float ground = inside ? uDeck + 0.02 : uWaterY;
+  p.y = mix(uDeck + ${HIGH.toFixed(1)}, ground, age);
+  // Turning about an axis of its own.
+  vec3 axis = normalize(vec3(sin(aBorn.w * 50.0), 0.4, cos(aBorn.z * 50.0)));
+  float a = t * uKind.w * (0.6 + 0.8 * aBorn.w);
+  vec3 v = vec3(position.x, position.y, 0.0) * uKind.x * (0.65 + 0.7 * aBorn.w);
+  v = v * cos(a) + cross(axis, v) * sin(a) + axis * dot(axis, v) * (1.0 - cos(a));
+  // The snow's flakes face the viewer: they have no thin side.
+  vec4 view = modelViewMatrix * vec4(p, 1.0);
+  #ifdef FLAKE
+  view.xy += position.xy * uKind.x * (0.55 + 0.9 * aBorn.w) * length(modelMatrix[0].xyz);
+  #else
+  view.xyz += mat3(modelViewMatrix) * v;
+  #endif
+  vec3 light = uSkyLight + uMoonLight * moonPass(p, 3.0) * 0.4;
+  ${eachLamp(
+    "solid",
+    "p.xz",
+    `vec3 d = uLampAt[i].xyz - p;
+    light += uLampColor[i].rgb * lampFall(dot(d, d), uLampAt[i].w) * 0.32;`,
+  )}
+  vLit = vec4(aTint * light, smoothstep(0.0, 0.06, age) * smoothstep(1.0, 0.97, age));
+  gl_Position = projectionMatrix * view;
+}`,
+    fragmentShader: /* glsl */ `
+varying vec2 vUv;
+varying vec4 vLit;
+uniform sampler2D map;
+void main() {
+  vec4 c = texture2D(map, vUv);
+  gl_FragColor = vec4(c.rgb * vLit.rgb, c.a * vLit.a);
+  ${OUT}
+}`,
+    uniforms: {
+      ...night.uniforms,
+      map: { value: texture },
+      uStage: { value: new Vector4(stage.x0, stage.z0, stage.x1, stage.z1) },
+      uDeck: { value: plan.deck },
+      uKind: { value: new Vector4(kind.size, kind.speed, kind.drift, kind.turn) },
+      uMoonLight: { value: o.moon },
+      uSkyLight: { value: o.sky },
+    },
+    defines: look.kind === "snow" ? { FLAKE: "" } : {},
+    side: DoubleSide,
+    transparent: true,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(geometry, material);
   mesh.frustumCulled = false;
   mesh.renderOrder = 3;
-  const { stage, rim } = plan;
-  const area = { x0: stage.x0 - 5, x1: stage.x1 + 5, z0: stage.z0 - 4, z1: stage.z1 + 1.5 };
-  const size = look.kind === "snow" ? 0.05 : look.kind === "petal" ? 0.07 : 0.13;
-  const fall = look.kind === "snow" ? 0.16 : look.kind === "petal" ? 0.22 : 0.3;
-  let seed = 17;
-  const rand = () => {
-    seed = (seed * 1664525 + 1013904223) >>> 0;
-    return seed / 4294967296;
-  };
-  const p = Array.from({ length: count }, () => ({ x: 0, y: 0, z: 0, speed: 0, phase: 0, spin: new Vector3(), born: 0 }));
-  const spawn = (i: number, time: number, high: boolean) => {
-    const q = p[i] as (typeof p)[number];
-    for (let k = 0; k < 8; k++) {
-      q.x = area.x0 + rand() * (area.x1 - area.x0);
-      q.z = area.z0 + rand() * (area.z1 - area.z0);
-      const over = q.x > rim.x0 && q.x < rim.x1 && q.z > rim.z0 && q.z < rim.z1;
-      if (!over || rand() < OVER_TABLE) break;
-    }
-    q.y = high ? 3 + rand() * 1.5 : plan.deck + rand() * 4;
-    q.speed = fall * (0.7 + rand() * 0.6);
-    q.phase = rand() * 100;
-    q.spin.set(rand() - 0.5, rand() - 0.5, rand() - 0.5).normalize();
-    q.born = time;
-    mesh.setColorAt(i, new Color(look.colors[Math.floor(rand() * look.colors.length)]));
-  };
-  for (let i = 0; i < count; i++) spawn(i, 0, false);
-  const m = new Matrix4();
-  const rot = new Quaternion();
-  const at = new Vector3();
-  const scale = new Vector3();
-  let last = 0;
   return {
     mesh,
-    update(time: number) {
-      const dt = Math.min(0.1, Math.max(0, time - last));
-      last = time;
-      for (let i = 0; i < count; i++) {
-        const q = p[i] as (typeof p)[number];
-        q.y -= q.speed * dt;
-        // The wind across the bay, a sway of its own.
-        q.x += (0.12 + 0.05 * Math.sin(time * 0.3)) * dt;
-        const sway = 0.12 * Math.sin(time * 1.4 + q.phase);
-        const floor = Math.max(plan.level + 0.02, plan.height(q.x, q.z));
-        if (q.y < floor || q.x > area.x1) spawn(i, time, true);
-        at.set(q.x + sway, q.y, q.z + 0.06 * Math.cos(time * 1.1 + q.phase));
-        rot.setFromAxisAngle(q.spin, time * (look.kind === "snow" ? 0.5 : 2.2) + q.phase);
-        scale.setScalar(size * (look.kind === "snow" ? 1 : 0.8 + 0.4 * Math.abs(Math.sin(q.phase))));
-        mesh.setMatrixAt(i, m.compose(at, rot, scale));
-      }
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-    },
     dispose() {
-      texture.dispose();
-      material.dispose();
-      geometry.dispose();
-      mesh.dispose();
+      for (const x of [texture, material, geometry, quad]) x.dispose();
     },
   };
 }

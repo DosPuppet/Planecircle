@@ -5,6 +5,7 @@
  * reflected). The mesh's shader samples it through `matrix` (world position → texture coordinates).
  */
 import {
+  Color,
   HalfFloatType,
   Matrix4,
   type Mesh,
@@ -32,8 +33,11 @@ export interface PlanarReflection {
 
 const UP = new Vector3(0, 1, 0);
 
-/** Reflects the scene in the plane y = `height()` for `mesh` (its `onBeforeRender` is taken). */
-export function planarReflection(mesh: Mesh, height: () => number): PlanarReflection {
+/**
+ * Reflects the scene in the plane y = `height()` for `mesh` (its `onBeforeRender` is taken). `bare`: without the scene's
+ * background, the reflection transparent where nothing stands (the mesh's shader draws the sky there).
+ */
+export function planarReflection(mesh: Mesh, height: () => number, o: { bare?: boolean } = {}): PlanarReflection {
   let target: WebGLRenderTarget | null = null;
   let scale = 0.5;
   const matrix = new Matrix4();
@@ -48,6 +52,7 @@ export function planarReflection(mesh: Mesh, height: () => number): PlanarReflec
   const up = new Vector3();
   const rotation = new Matrix4();
   const buffer = new Vector2();
+  const color = new Color();
   mesh.onBeforeRender = (renderer, scene, camera) => {
     if (!target || !(camera as PerspectiveCamera).isPerspectiveCamera) return;
     const cam = camera as PerspectiveCamera;
@@ -85,11 +90,22 @@ export function planarReflection(mesh: Mesh, height: () => number): PlanarReflec
     p[14] = clip.w;
     mesh.visible = false;
     const previous = renderer.getRenderTarget();
+    const background = scene.background;
+    const alpha = renderer.getClearAlpha();
+    renderer.getClearColor(color);
+    if (o.bare) {
+      scene.background = null;
+      renderer.setClearColor(0x000000, 0);
+    }
     renderer.setRenderTarget(target);
     renderer.state.buffers.depth.setMask(true);
     renderer.clear();
     renderer.render(scene, mirror);
     renderer.setRenderTarget(previous);
+    if (o.bare) {
+      scene.background = background;
+      renderer.setClearColor(color, alpha);
+    }
     mesh.visible = true;
   };
   return {

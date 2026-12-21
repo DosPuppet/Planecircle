@@ -19,7 +19,7 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Bounds } from "../arena";
-import type { Diorama, DioramaContext } from "../diorama";
+import type { Diorama, DioramaContext, Places } from "../diorama";
 import { type PlanarReflection, planarReflection, REFLECT } from "../planar";
 import type { Quality } from "../quality";
 import { noise } from "../shrine/plan";
@@ -239,8 +239,8 @@ export function createNeon(ctx: DioramaContext): Diorama {
       return quality !== "low";
     },
     fps: (q: Quality) => (q === "high" ? 60 : q === "medium" ? 30 : 0),
-    layout(r: Bounds) {
-      rim = r;
+    layout(places: Places) {
+      rim = places.rim;
       build();
     },
     update(_dt: number, time: number) {

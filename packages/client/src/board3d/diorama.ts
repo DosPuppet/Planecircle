@@ -4,6 +4,7 @@
  * around the table's rim, and steps it each frame. Pure parts here (the season); the dioramas in their own lazy chunks.
  */
 import type {
+  AmbientLight,
   DirectionalLight,
   HemisphereLight,
   MeshStandardMaterial,
@@ -16,6 +17,7 @@ import type {
 import type { Bounds } from "./arena";
 import type { Arena } from "./assets";
 import type { Room } from "./camera";
+import type { BoardPost } from "./post";
 import type { Quality } from "./quality";
 
 export type Season = "spring" | "summer" | "autumn" | "winter";
@@ -52,6 +54,8 @@ export interface DioramaContext {
   /** The light from above (the moon, at night) and the sky's fill. */
   key: DirectionalLight;
   hemi: HemisphereLight;
+  /** The even light every arena has. */
+  ambient: AmbientLight;
   /**
    * The scene's fire light (the tavern's fireplace): off unless the diorama lights it (`fireLit`), then placed and
    * driven by it; a point light, its shadows all around. Kept in place: its shadow maps are drawn again only when
@@ -65,16 +69,29 @@ export interface DioramaContext {
   season: Season;
 }
 
+/** The table around which a diorama is laid out (world units): its rim, each battlefield, each column of piles. */
+export interface Places {
+  rim: Bounds;
+  mats: Bounds[];
+  piles: Bounds[];
+}
+
 export interface Diorama {
   readonly group: Object3D;
   /** It lights the scene's fire (which then casts the shadows; with the moon's at the highest quality). */
   readonly fireLit: boolean;
   /** Its lights move and cast shadows: the shadow maps are drawn again every frame (else only when a card moves). */
   readonly liveShadows?: boolean;
+  /** It lays its own mats under the battlefields (the scene's plain ones are hidden). */
+  readonly ownMats?: boolean;
   /** Frames a second it animates at, at a quality (0: still). */
   fps(q: Quality): number;
-  /** Lays it out around the table's rim (world units), again when the screen changes shape. */
-  layout(rim: Bounds): void;
+  /** Lays it out around the table, again when the screen changes shape. */
+  layout(places: Places): void;
+  /** Dresses the material of a card's face or edge (its lamps light the cards too). */
+  dressCard?(material: MeshStandardMaterial): void;
+  /** Its own post-processing in place of the plain one (a quality that has one), `samples` of multisampling. */
+  post?(samples: number): BoardPost;
   /** One step of its animations: `dt` seconds since the last, `time` seconds since it was built. */
   update(dt: number, time: number): void;
   setQuality(q: Quality): void;

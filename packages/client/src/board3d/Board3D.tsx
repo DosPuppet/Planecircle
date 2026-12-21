@@ -198,12 +198,14 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       .then(async (a) => {
         if (!alive) return a?.dispose();
         arena = a;
+        // Its room first: a diorama is built once, around the table it will have.
+        setRoom(a?.manifest.diorama ? DIORAMA_ROOM[a.manifest.diorama] : undefined);
         await scene.setArena(a);
-        if (alive) setRoom(a?.manifest.diorama ? DIORAMA_ROOM[a.manifest.diorama] : undefined);
       })
       .catch((e) => {
         // A decoder that fails, a file missing: the plain table, and the player is told.
         console.warn("3D board: arena not loaded", e);
+        if (alive) setRoom(undefined);
         if (alive) useGame.getState().notify(msg("The 3D arena could not be loaded: the plain table instead."));
       })
       .finally(() => alive && setArenaDone(true));
