@@ -7,8 +7,11 @@
 import {
   Color,
   HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Matrix4,
   type Mesh,
+  type Object3D,
   PerspectiveCamera,
   Plane,
   type Texture,
@@ -35,9 +38,15 @@ const UP = new Vector3(0, 1, 0);
 
 /**
  * Reflects the scene in the plane y = `height()` for `mesh` (its `onBeforeRender` is taken). `bare`: without the scene's
- * background, the reflection transparent where nothing stands (the mesh's shader draws the sky there).
+ * background, the reflection transparent where nothing stands (the mesh's shader draws the sky there). `soft`: with its
+ * smaller copies, for a blurred mirror (`textureLod`). `due`: false when the last picture still does (the camera and what
+ * stands there have not moved enough).
  */
-export function planarReflection(mesh: Mesh, height: () => number, o: { bare?: boolean } = {}): PlanarReflection {
+export function planarReflection(
+  mesh: Mesh,
+  height: () => number,
+  o: { bare?: boolean; soft?: boolean; due?: () => boolean } = {},
+): PlanarReflection {
   let target: WebGLRenderTarget | null = null;
   let scale = 0.5;
   const matrix = new Matrix4();
@@ -59,7 +68,9 @@ export function planarReflection(mesh: Mesh, height: () => number, o: { bare?: b
     renderer.getDrawingBufferSize(buffer);
     const w = Math.max(1, Math.round(buffer.x * scale));
     const h = Math.max(1, Math.round(buffer.y * scale));
-    if (target.width !== w || target.height !== h) target.setSize(w, h);
+    const resized = target.width !== w || target.height !== h;
+    if (resized) target.setSize(w, h);
+    if (o.due && !o.due() && !resized) return;
     const y = height();
     // Mirror the eye and the point it looks at in the plane.
     eye.setFromMatrixPosition(cam.matrixWorld);
@@ -116,7 +127,12 @@ export function planarReflection(mesh: Mesh, height: () => number, o: { bare?: b
     set(on: boolean, s = 0.5) {
       scale = s;
       if (on === !!target) return;
-      if (on) target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+      if (on)
+        target = new WebGLRenderTarget(1, 1, {
+          type: HalfFloatType,
+          generateMipmaps: !!o.soft,
+          minFilter: o.soft ? LinearMipmapLinearFilter : LinearFilter,
+        });
       else {
         target?.dispose();
         target = null;
@@ -127,4 +143,9 @@ export function planarReflection(mesh: Mesh, height: () => number, o: { bare?: b
       target = null;
     },
   };
+}
+
+/** Puts a diorama's object (and its children) in the planar reflection. */
+export function reflected(o: Object3D): void {
+  o.traverse((c) => c.layers.enable(REFLECT));
 }

@@ -376,12 +376,17 @@ for (const diorama of ["shrine", "neon"].filter((id) => existsSync(`data/arena/$
     await sp.getByRole("button", { name: "Garder" }).click({ timeout: 120_000 });
     await sp.locator(".board3d-loading").waitFor({ state: "detached", timeout: 120_000 });
     // Medium: it keeps drawing between moves at 30 frames a second (SwiftShader manages about one in two seconds: a
-    // new frame within four is enough); Low: once the board has settled (card images arriving), nothing.
+    // new frame within four is enough); Low: once the board has settled, nothing. Settled: the AI has played (it may
+    // begin, and cast a spell) and the game waits for you, its animation is over (ten frames or so, of a second or two
+    // each in SwiftShader), the card images have come.
     const shrine = await sp.evaluate(async () => {
       const w = window as unknown as DevWindow;
       await new Promise((r) => setTimeout(r, 3000));
-      for (let i = 0; i < 100 && w.__board3d?.drawing() && !location.search.includes("medium"); i++)
+      for (let i = 0; i < 600 && !location.search.includes("medium"); i++) {
+        const view = w.__mtgx.getState().view;
+        if (view && view.pending?.player === view.viewer && !w.__board3d?.drawing()) break;
         await new Promise((r) => setTimeout(r, 100));
+      }
       const before = w.__board3d?.renders() ?? 0;
       await new Promise((r) => setTimeout(r, 4000));
       return { diorama: w.__board3d?.diorama(), rate: w.__board3d?.ambient(), frames: (w.__board3d?.renders() ?? 0) - before };

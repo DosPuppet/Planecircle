@@ -80,8 +80,6 @@ export interface Diorama {
   readonly group: Object3D;
   /** It lights the scene's fire (which then casts the shadows; with the moon's at the highest quality). */
   readonly fireLit: boolean;
-  /** Its lights move and cast shadows: the shadow maps are drawn again every frame (else only when a card moves). */
-  readonly liveShadows?: boolean;
   /** It lays its own mats under the battlefields (the scene's plain ones are hidden). */
   readonly ownMats?: boolean;
   /** Frames a second it animates at, at a quality (0: still). */

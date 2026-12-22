@@ -21,9 +21,10 @@ import {
   TorusGeometry,
   Vector3,
 } from "three";
-import { type Joinery, PAINTS, type Paint, swept } from "./kit";
+import type { Joinery, Paint } from "../common/kit";
+import { hash } from "../common/noise";
+import { PAINTS, swept } from "./kit";
 import type { Night } from "./night";
-import { hash } from "./noise";
 import type { ShrinePlan } from "./plan";
 
 /** The fire's light: its strength at rest and how it falls off (gentler than physical, so it reaches across the table). */
@@ -189,7 +190,7 @@ export function createKagaribi(o: {
   const top = plan.level + ROCK;
   // The rock: stacked worn slabs down into the water.
   const foot = plan.level - 0.55;
-  const rock: Paint = { ...PAINTS.stone, color: PAINTS.stone.color.clone().multiplyScalar(0.32), snow: 0 };
+  const rock: Paint = { ...PAINTS.stone, color: PAINTS.stone.color.clone().multiplyScalar(0.32), cover: 0 };
   works.add(rock, new CylinderGeometry(0.27, 0.42, top - foot, 9), [x, (top + foot) / 2, z]);
   works.add(rock, new CylinderGeometry(0.21, 0.29, 0.06, 9), [x, top + 0.02, z], [0, 0.4, 0]);
   const iron = swept(PAINTS.iron);
@@ -226,7 +227,7 @@ export function createKagaribi(o: {
   ] as const)
     works.add(iron, new TorusGeometry(r, 0.011, 5, 22), [x, top + y, z], [Math.PI / 2, 0, 0]);
   // The logs, burning.
-  const ember: Paint = { color: PAINTS.window.color.clone().set("#ff5a16"), rough: 0.9, metal: 0, glow: 2.6, snow: 0 };
+  const ember: Paint = { color: PAINTS.window.color.clone().set("#ff5a16"), rough: 0.9, metal: 0, glow: 2.6, cover: 0 };
   const char: Paint = { ...ember, color: ember.color.clone().set("#2a120a"), glow: 0.4 };
   for (let i = 0; i < 6; i++)
     works.add(

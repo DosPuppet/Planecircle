@@ -24,10 +24,11 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
-import { Joinery, PAINTS, snowRidge } from "./kit";
-import { candle } from "./lamps";
+import { Joinery } from "../common/kit";
+import { candle } from "../common/lamps";
+import { hash } from "../common/noise";
+import { PAINTS, snowRidge } from "./kit";
 import type { Night } from "./night";
-import { hash } from "./noise";
 import type { ShrinePlan, Spot } from "./plan";
 import { HOOK, hook, railPosts } from "./stage";
 

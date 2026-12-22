@@ -14,11 +14,12 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { ArenaMaterial } from "../assets";
+import { type Joinery, tube } from "../common/kit";
+import { tiledMaterial } from "../common/materials";
+import { hash } from "../common/noise";
 import { finial } from "./buildings";
-import { tiledMaterial } from "./ground";
-import { type Joinery, PAINTS, snowRidge, swept, tube } from "./kit";
+import { PAINTS, snowRidge, swept } from "./kit";
 import type { Night } from "./night";
-import { hash } from "./noise";
 import type { ShrinePlan, Spot } from "./plan";
 import { surface } from "./surface";
 

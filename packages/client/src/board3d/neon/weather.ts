@@ -1,204 +1,267 @@
 /**
- * The neon city's weather (PLAN-Y): rain falling through the neon, pushed by a gusting wind (thin streaks, few over the battlefields: the
- * cards stay readable), splashes on the deck's walkway and the roof, steam rising from the vents, lit by the city.
- * Every drop's place a function of the time (no state). Instanced and additive.
+ * The city's weather (PLAN-AA): the rain, driven by a wind that gusts, each drop lit by what it falls past (a sign, a
+ * headlight, the dragon); its splashes on our roof; the steam that rises from the vents. All of it moves in the vertex
+ * shaders. Few drops fall over the battlefields: the cards must stay clear.
  */
 import {
   AdditiveBlending,
-  CanvasTexture,
-  Color,
-  DynamicDrawUsage,
-  Group,
+  BufferAttribute,
+  DoubleSide,
   InstancedBufferAttribute,
-  InstancedMesh,
-  Matrix4,
-  MeshBasicMaterial,
-  type PerspectiveCamera,
-  PlaneGeometry,
-  Quaternion,
-  Vector3,
+  InstancedBufferGeometry,
+  Mesh,
+  type Object3D,
+  ShaderMaterial,
 } from "three";
-
-/** Uniform in [0, 1) (a smooth noise would bunch the drops in the middle: over the table). */
-function hash(i: number, j: number): number {
-  const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453;
-  return v - Math.floor(v);
-}
-
+import type { Bounds } from "../arena";
+import { eachLamp } from "../common/lamps";
+import { hash } from "../common/noise";
+import { AIR_GLSL, type Air } from "./air";
+import type { Vent } from "./districts";
 import type { NeonPlan } from "./plan";
 
-/** Share of the drops allowed to fall over the battlefields. */
-export const RAIN_OVER_TABLE = 0.05;
+/** From where the rain is seen, down to where the smog takes it. */
+const SKY = 8;
+const LOST = -13;
 
-function softTexture(): CanvasTexture {
-  const c = document.createElement("canvas");
-  c.width = 64;
-  c.height = 64;
-  const g = c.getContext("2d") as CanvasRenderingContext2D;
-  const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-  r.addColorStop(0, "rgba(255,255,255,0.8)");
-  r.addColorStop(1, "rgba(255,255,255,0)");
-  g.fillStyle = r;
-  g.fillRect(0, 0, 64, 64);
-  return new CanvasTexture(c);
+export interface Drop {
+  x: number;
+  z: number;
+  /** Where it ends: the roof, or the depths. */
+  y: number;
 }
 
-/**
- * The wind (world units a second, along x and z) at a place and a time: a steady breeze across the city, slow swells,
- * and gusts that sweep over the roofs (their strength varies from place to place).
- */
-export function wind(x: number, z: number, t: number): [number, number] {
-  const swell = Math.sin(t * 0.21) * 0.6 + Math.sin(t * 0.07 + 1.3) * 0.4;
-  const gust = Math.max(0, Math.sin(t * 0.9 - x * 0.35 + z * 0.12) * Math.sin(t * 0.37 + z * 0.21)) ** 2;
-  return [0.6 + 0.5 * swell + 1.6 * gust, 0.25 * Math.sin(t * 0.5 + x * 0.2) + 0.6 * gust * Math.sin(t * 1.7)];
+const inside = (b: Bounds, x: number, z: number) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+
+/** The rain's drops: most of them around the roof, one in seven of those that would fall on the table. */
+export function drops(plan: NeonPlan, n: number): Drop[] {
+  const { roof, rim, deck } = plan;
+  const out: Drop[] = [];
+  for (let i = 0; out.length < n && i < n * 6; i++) {
+    const x = roof.x0 - 8 + (roof.x1 - roof.x0 + 16) * hash(i, 1, 21);
+    const z = roof.z0 - 5 + (roof.z1 - roof.z0 + 9) * hash(i, 2, 21);
+    if (inside(rim, x, z) && hash(i, 3, 21) > 0.14) continue;
+    out.push({ x, z, y: inside(roof, x, z) ? deck : LOST });
+  }
+  return out;
 }
+
+const LIT = /* glsl */ `
+${AIR_GLSL}
+/** What a drop, a splash or a puff takes of the light around it. */
+vec3 litAt(vec3 p) {
+  vec3 sum = glowAt(p);
+  ${eachLamp(
+    "solid",
+    "p.xz",
+    `vec3 d = uLampAt[i].xyz - p;
+    float d2 = dot(d, d);
+    float reach = uLampAt[i].w;
+    if (d2 > reach * reach) continue;
+    sum += uLampColor[i].rgb * lampFall(d2 + 0.12, reach);`,
+  )}
+  return sum;
+}
+`;
+
+const quads = (corners: number[], n: number): InstancedBufferGeometry => {
+  const g = new InstancedBufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(corners), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  g.instanceCount = n;
+  return g;
+};
 
 export interface Weather {
-  group: Group;
-  update(time: number, tint: Color): void;
+  objects: Object3D[];
   dispose(): void;
 }
 
-export function createWeather(o: { plan: NeonPlan; camera: PerspectiveCamera; vents: Vector3[]; amount: number }): Weather {
-  const { plan, camera } = o;
-  const group = new Group();
+export function createWeather(o: {
+  plan: NeonPlan;
+  air: Air;
+  vents: Vent[];
+  rain: number;
+  splashes: number;
+  puffs: number;
+}): Weather {
+  const { plan, air, vents } = o;
   const owned: { dispose(): void }[] = [];
-  const own = <T extends { dispose(): void }>(x: T): T => {
-    owned.push(x);
-    return x;
+  const objects: Object3D[] = [];
+  const add = (g: InstancedBufferGeometry, m: ShaderMaterial, order: number) => {
+    const mesh = new Mesh(g, m);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = order;
+    owned.push(g, m);
+    objects.push(mesh);
   };
-  const { roof, rim, deck } = plan;
-  const area = { x0: roof.x0 - 4, x1: roof.x1 + 4, z0: roof.z0 - 4, z1: roof.z1 + 1 };
-  // Each drop's column: mostly outside the battlefields.
-  const drops = Math.round(700 * o.amount);
-  const columns = Array.from({ length: drops }, (_, i) => {
-    let x = 0;
-    let z = 0;
-    for (let k = 0; k < 6; k++) {
-      x = area.x0 + hash(i * 1.7, k * 3.1) * (area.x1 - area.x0);
-      z = area.z0 + hash(i * 2.3, k * 5.7) * (area.z1 - area.z0);
-      // Over the table, and on its near side too: drops falling there cross the battlefields on screen.
-      const over = x > rim.x0 - 0.5 && x < rim.x1 + 0.5 && z > rim.z0 - 1;
-      if (!over || hash(i, k + 40) < RAIN_OVER_TABLE) break;
-    }
-    // Over the roof the rain ends on it; beyond, it falls on into the canyon.
-    const onRoof = x > roof.x0 && x < roof.x1 && z > roof.z0 && z < roof.z1;
-    return { x, z, floor: onRoof ? deck : deck - 6, phase: hash(i, 77), speed: 7 + 3 * hash(i, 91) };
-  });
-  const rain = new InstancedMesh(
-    own(new PlaneGeometry(0.012, 0.32)),
-    own(
-      new MeshBasicMaterial({
-        color: "#9fb4d6",
-        transparent: true,
-        opacity: 0.35,
-        depthWrite: false,
-        blending: AdditiveBlending,
-      }),
-    ),
-    Math.max(1, drops),
-  );
-  rain.count = drops;
-  rain.instanceMatrix.setUsage(DynamicDrawUsage);
-  rain.frustumCulled = false;
-  rain.renderOrder = 4;
-  own(rain);
-  // Splashes: rings on the walkway and the roof (never on the mats).
-  const soft = own(softTexture());
-  const splashes = Math.round(60 * o.amount);
-  const splashAt = Array.from({ length: splashes }, (_, i) => {
-    const side = i % 4;
-    const u = hash(i, 3);
-    const v = hash(i, 7);
-    const x =
-      side === 0
-        ? roof.x0 + u * (rim.x0 - roof.x0)
-        : side === 1
-          ? rim.x1 + u * (roof.x1 - rim.x1)
-          : roof.x0 + u * (roof.x1 - roof.x0);
-    const z =
-      side === 2
-        ? roof.z0 + v * (rim.z0 - roof.z0)
-        : side === 3
-          ? rim.z1 + v * (roof.z1 - rim.z1)
-          : roof.z0 + v * (roof.z1 - roof.z0);
-    return new Vector3(x, deck + 0.006, z);
-  });
-  const splashMesh = new InstancedMesh(
-    own(new PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
-    own(new MeshBasicMaterial({ map: soft, color: "#b8c8e8", transparent: true, depthWrite: false, blending: AdditiveBlending })),
-    Math.max(1, splashes),
-  );
-  splashMesh.count = splashes;
-  splashMesh.instanceMatrix.setUsage(DynamicDrawUsage);
-  splashMesh.instanceColor = new InstancedBufferAttribute(new Float32Array(Math.max(1, splashes) * 3), 3);
-  splashMesh.frustumCulled = false;
-  own(splashMesh);
-  // Steam from the vents: puffs rising, growing, fading.
-  const PUFFS = 6;
-  const steam = new InstancedMesh(
-    own(new PlaneGeometry(1, 1)),
-    own(new MeshBasicMaterial({ map: soft, transparent: true, depthWrite: false })),
-    Math.max(1, o.vents.length * PUFFS),
-  );
-  steam.instanceMatrix.setUsage(DynamicDrawUsage);
-  steam.instanceColor = new InstancedBufferAttribute(new Float32Array(Math.max(1, o.vents.length * PUFFS) * 3), 3);
-  steam.frustumCulled = false;
-  steam.renderOrder = 4;
-  own(steam);
-  group.add(rain, splashMesh, steam);
+  const uniforms = { ...air.uniforms, uDeck: { value: plan.deck } };
+  const additive = { transparent: true, depthWrite: false, blending: AdditiveBlending, side: DoubleSide } as const;
 
-  const m = new Matrix4();
-  const p = new Vector3();
-  const s = new Vector3();
-  const q = new Quaternion();
-  const yAxis = new Vector3(0, 1, 0);
-  const zAxis = new Vector3(0, 0, 1);
-  const tilt = new Quaternion();
-  const c = new Color();
-  const grey = new Color("#7f8796");
+  if (o.rain > 0) {
+    const list = drops(plan, o.rain);
+    const g = quads([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], list.length);
+    const from = new Float32Array(list.length * 4);
+    const how = new Float32Array(list.length * 2);
+    list.forEach((d, i) => {
+      from.set([d.x, d.y, d.z, hash(i, 4, 21)], i * 4);
+      how.set([9 + 5 * hash(i, 5, 21), hash(i, 6, 21)], i * 2);
+    });
+    g.setAttribute("aDrop", new InstancedBufferAttribute(from, 4));
+    g.setAttribute("aHow", new InstancedBufferAttribute(how, 2));
+    add(
+      g,
+      new ShaderMaterial({
+        ...additive,
+        vertexShader: /* glsl */ `
+${LIT}
+attribute vec4 aDrop;
+attribute vec2 aHow;
+varying vec3 vLight;
+varying float vAlong;
+void main() {
+  float tall = ${SKY.toFixed(1)} - aDrop.y;
+  float fall = fract(aDrop.w + uTime * aHow.x / tall);
+  float h = tall * (1.0 - fall);
+  // The wind: it leans the rain more or less, in gusts that cross the roof.
+  float gust = texture2D(uNoise, vec2(aDrop.x * 0.012 - uTime * 0.05, aDrop.z * 0.012 + 0.3)).r;
+  vec3 lean = normalize(vec3(0.05 + 0.5 * smoothstep(0.35, 0.75, gust), -1.0, 0.1));
+  vec3 p = vec3(aDrop.x, aDrop.y, aDrop.z) - lean * h / -lean.y * 1.0;
+  float long_ = 0.32 + 0.38 * aHow.y;
+  vec3 q = p - lean * position.y * long_;
+  vec4 a = projectionMatrix * viewMatrix * vec4(p / uUnit, 1.0);
+  vec4 b = projectionMatrix * viewMatrix * vec4(q / uUnit, 1.0);
+  vec2 way = b.xy / b.w - a.xy / a.w;
+  vec2 across = normalize(vec2(-way.y, way.x) + 1e-6);
+  vec4 at = mix(a, b, position.y);
+  at.xy += across * position.x * 0.0085 * projectionMatrix[1][1] / uUnit * vec2(projectionMatrix[0][0] / projectionMatrix[1][1], 1.0);
+  gl_Position = at;
+  vAlong = position.y;
+  vLight = (litAt(p) * 0.22 + vec3(0.06, 0.072, 0.1)) * (0.4 + 0.6 * aHow.y) * smoothstep(0.0, 0.06, fall);
+}`,
+        fragmentShader: /* glsl */ `
+varying vec3 vLight;
+varying float vAlong;
+void main() {
+  gl_FragColor = vec4(vLight * max(0.0, 1.0 - vAlong), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+        uniforms,
+      }),
+      12,
+    );
+  }
+
+  if (o.splashes > 0) {
+    // On the bare deck, never on the panels: a crown of drops that jumps and falls.
+    const { roof, mats, piles } = plan;
+    const at: number[] = [];
+    for (let i = 0; at.length < o.splashes * 3 && i < o.splashes * 8; i++) {
+      const x = roof.x0 + (roof.x1 - roof.x0) * hash(i, 1, 23);
+      const z = roof.z0 + (roof.z1 - roof.z0) * hash(i, 2, 23);
+      if ([...mats, ...piles].some((b) => inside(b, x, z))) continue;
+      at.push(x, z, hash(i, 3, 23));
+    }
+    const g = quads([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0], at.length / 3);
+    g.setAttribute("aSplash", new InstancedBufferAttribute(new Float32Array(at), 3));
+    add(
+      g,
+      new ShaderMaterial({
+        ...additive,
+        vertexShader: /* glsl */ `
+${LIT}
+uniform float uDeck;
+attribute vec3 aSplash;
+varying vec3 vLight;
+varying vec3 vCrown;
+void main() {
+  float t = uTime * 1.7 + aSplash.z;
+  float life = fract(t) * 1.6;
+  vec4 r = dice(ivec2(int(floor(t)) * 3, int(aSplash.z * 64.0)), 3);
+  vec3 p = vec3(aSplash.x + (r.x - 0.5) * 0.5, uDeck, aSplash.y + (r.y - 0.5) * 0.5);
+  float size = life < 1.0 ? 0.045 + 0.06 * r.z : 0.0;
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  p += right * position.x * size * (0.5 + life) + vec3(0.0, position.y * size * 1.7, 0.0);
+  vCrown = vec3(position.xy, life);
+  vLight = litAt(p) * 0.3 + vec3(0.05, 0.06, 0.085);
+  gl_Position = projectionMatrix * viewMatrix * vec4(p / uUnit, 1.0);
+}`,
+        fragmentShader: /* glsl */ `
+varying vec3 vLight;
+varying vec3 vCrown;
+void main() {
+  // Five threads of water, thrown out and falling back.
+  float x = vCrown.x * 2.5;
+  float n = floor(x + 0.5);
+  float rise = vCrown.z * (1.0 - vCrown.z) * 4.0 * (1.0 - 0.12 * n * n);
+  float drop = smoothstep(0.34, 0.0, abs(x - n)) * smoothstep(0.3, 0.0, abs(vCrown.y - rise * 0.8));
+  gl_FragColor = vec4(vLight * drop * (1.0 - vCrown.z), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+        uniforms,
+      }),
+      11,
+    );
+  }
+
+  if (o.puffs > 0 && vents.length) {
+    const g = quads([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], vents.length * o.puffs);
+    const from = new Float32Array(vents.length * o.puffs * 4);
+    const how = new Float32Array(vents.length * o.puffs * 2);
+    vents.forEach(([x, y, z, strength], v) => {
+      for (let k = 0; k < o.puffs; k++) {
+        from.set([x, y, z, (k + hash(v, k, 25) * 0.6) / o.puffs], (v * o.puffs + k) * 4);
+        how.set([strength, hash(v, k, 26)], (v * o.puffs + k) * 2);
+      }
+    });
+    g.setAttribute("aPuff", new InstancedBufferAttribute(from, 4));
+    g.setAttribute("aHow", new InstancedBufferAttribute(how, 2));
+    add(
+      g,
+      new ShaderMaterial({
+        ...additive,
+        vertexShader: /* glsl */ `
+${LIT}
+attribute vec4 aPuff;
+attribute vec2 aHow;
+varying vec2 vAt;
+varying vec4 vLight;
+void main() {
+  float t = uTime * 0.21 + aPuff.w;
+  float life = fract(t);
+  float gust = texture2D(uNoise, vec2(aPuff.x * 0.012 - uTime * 0.05, aPuff.z * 0.012 + 0.3)).r;
+  vec3 p = aPuff.xyz + vec3((0.15 + 1.5 * smoothstep(0.35, 0.75, gust)) * life * life, life * 1.5, 0.25 * life * life);
+  float size = (0.1 + 0.62 * life) * aHow.x;
+  float turn = aHow.y * 6.28 + uTime * 0.2;
+  vec2 c = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * position.xy;
+  vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+  vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+  vAt = position.xy;
+  vLight = vec4(litAt(p) * 0.2 + vec3(0.02, 0.024, 0.03), aHow.y);
+  vLight.rgb *= smoothstep(0.0, 0.12, life) * (1.0 - life) * (1.0 - life);
+  gl_Position = projectionMatrix * viewMatrix * vec4((p + (right * c.x + up * c.y) * size) / uUnit, 1.0);
+}`,
+        fragmentShader: /* glsl */ `
+uniform sampler2D uNoise;
+varying vec2 vAt;
+varying vec4 vLight;
+void main() {
+  float d = 1.0 - dot(vAt, vAt);
+  if (d <= 0.0) discard;
+  float n = texture2D(uNoise, vAt * 0.16 + vLight.a * vec2(3.1, 7.7)).g;
+  gl_FragColor = vec4(vLight.rgb * d * smoothstep(0.3, 0.75, n + 0.25 * d), 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`,
+        uniforms,
+      }),
+      10,
+    );
+  }
   return {
-    group,
-    update(t: number, tint: Color) {
-      // The streaks turned to the viewer around the vertical (a billboard that stays upright), each pushed by the wind
-      // as it falls and slanted by its own velocity.
-      const turn = Math.atan2(camera.position.x, camera.position.z);
-      columns.forEach((col, i) => {
-        const span = 6 - (col.floor - deck);
-        const fall = ((((t * col.speed) / span + col.phase) % 1) + 1) % 1;
-        const y = deck + 6 - fall * span;
-        const age = (fall * span) / col.speed;
-        const [wx, wz] = wind(col.x, col.z, t);
-        p.set(col.x + wx * age, y, col.z + wz * age);
-        tilt.setFromAxisAngle(zAxis, Math.atan2(wx, col.speed) * 1.4);
-        q.setFromAxisAngle(yAxis, turn).multiply(tilt);
-        rain.setMatrixAt(i, m.compose(p, q, s.set(1, 1, 1)));
-      });
-      rain.instanceMatrix.needsUpdate = true;
-      splashAt.forEach((at, i) => {
-        const age = (t * 1.6 + hash(i, 13)) % 1;
-        splashMesh.setMatrixAt(i, m.compose(at, q.identity(), s.setScalar(0.05 + 0.18 * age)));
-        splashMesh.setColorAt(i, c.setScalar(0.5 * (1 - age)));
-      });
-      splashMesh.instanceMatrix.needsUpdate = true;
-      if (splashMesh.instanceColor) splashMesh.instanceColor.needsUpdate = true;
-      o.vents.forEach((v, i) => {
-        for (let k = 0; k < PUFFS; k++) {
-          const age = (((t * 0.35 + k / PUFFS + i * 0.13) % 1) + 1) % 1;
-          p.set(v.x + 0.25 * age * Math.sin(t * 0.7 + k), v.y + age * 1.4, v.z + 0.15 * age);
-          steam.setMatrixAt(i * PUFFS + k, m.compose(p, camera.quaternion, s.setScalar(0.3 + 0.9 * age)));
-          steam.setColorAt(
-            i * PUFFS + k,
-            c
-              .copy(grey)
-              .lerp(tint, 0.35)
-              .multiplyScalar(0.42 * (1 - age) * Math.min(1, age * 6)),
-          );
-        }
-      });
-      steam.instanceMatrix.needsUpdate = true;
-      if (steam.instanceColor) steam.instanceColor.needsUpdate = true;
-    },
+    objects,
     dispose() {
       for (const x of owned) x.dispose();
     },

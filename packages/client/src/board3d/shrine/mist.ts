@@ -13,8 +13,8 @@ import {
   type Vector3,
   Vector4,
 } from "three";
+import { eachLamp, MAX_LAMPS } from "../common/lamps";
 import { OUT } from "./fire";
-import { eachLamp, MAX_LAMPS } from "./lamps";
 import { NIGHT_GLSL, type Night } from "./night";
 import type { ShrinePlan } from "./plan";
 

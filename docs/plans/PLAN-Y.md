@@ -1,5 +1,7 @@
 # PLAN-Y — a third 3D arena: the neon city (2026-10-22)
 
+> The scene was rebuilt on 2026-12-22 (`PLAN-AA.md`): of the design below, the user's wishes still hold, the modules and the lights no longer do.
+
 ## Context
 
 After the shrine (PLAN-X), the user asked for a cyberpunk diorama: "neons, lots of light sources, fake advertisements, buildings, reflections, moving lights… always in movement"; then, after a first look: real windows (diverse, light coming out), rain moved by a gusting wind, realistic wet ground where it falls, more neon and screens changing their images whose light moves with what they show and reflects on the battlefield, "even if heavy for the GPU". The arena's French name stays "Neon city".

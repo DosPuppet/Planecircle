@@ -11,8 +11,11 @@
  * glow after the scene (`haze.ts`); Low has none of it and stands still.
  */
 import { Color, type DirectionalLight, Group, type Light, Matrix4, Mesh, type Object3D, Vector3, Vector4 } from "three";
+import { Joinery } from "../common/kit";
+import { candle } from "../common/lamps";
+import { createNoise } from "../common/noise";
 import type { Diorama, DioramaContext, Places } from "../diorama";
-import { REFLECT } from "../planar";
+import { REFLECT, reflected } from "../planar";
 import type { Quality } from "../quality";
 import { boughsTexture } from "./boughs";
 import { bridge, pagoda, TORII, torii } from "./buildings";
@@ -21,14 +24,12 @@ import { createKagaribi } from "./fire";
 import { createFireworks, flashSky } from "./fireworks";
 import { floatingFor } from "./floating";
 import { createGround } from "./ground";
-import { type HazeLook, type HazePlace, ShrinePost } from "./haze";
-import { Joinery, lacquerwork } from "./kit";
-import { candle } from "./lamps";
+import { type HazeLook, type HazePlace, shrineImage } from "./haze";
+import { lacquerwork } from "./kit";
 import { createLanterns } from "./lanterns";
 import { createLife } from "./life";
 import { createMist } from "./mist";
 import { createNight, MOON_DIR } from "./night";
-import { createNoise } from "./noise";
 import { type ShrinePlan, shrinePlan } from "./plan";
 import { SEASONS } from "./season";
 import { moonlight, skyEnvironment } from "./sky";
@@ -36,7 +37,7 @@ import { createStage, pillars } from "./stage";
 import { surface } from "./surface";
 import { createMats } from "./tatami";
 import { createVegetation } from "./trees";
-import { createWater, DEEP, type Post, reflected } from "./water";
+import { createWater, DEEP, type Post } from "./water";
 import { createYokai } from "./yokai";
 
 /** The lights' strengths at rest: the moon, the sky's fill, the even light, the baked sky's reflections. */
@@ -322,7 +323,7 @@ export function createShrine(ctx: DioramaContext): Diorama {
       surface(material, night, { lamps: 0.55, shade: 0.4, own: 0.4 });
     },
     post(samples: number) {
-      return new ShrinePost(
+      return shrineImage(
         ctx.renderer,
         ctx.scene,
         ctx.camera,

@@ -13,48 +13,23 @@ import {
   type Material,
   Matrix4,
   type Mesh,
-  MeshStandardMaterial,
+  type MeshStandardMaterial,
   type Object3D,
   PlaneGeometry,
   Quaternion,
   RepeatWrapping,
   ShaderChunk,
-  type Texture,
   Mesh as ThreeMesh,
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { ArenaMaterial } from "../assets";
-import { merged } from "./kit";
+import { merged } from "../common/kit";
+import { tiledMaterial } from "../common/materials";
+import { hash } from "../common/noise";
 import type { Night } from "./night";
-import { hash } from "./noise";
 import { type Mound, noise, type ShrinePlan, type Spot } from "./plan";
 import { surface } from "./surface";
-
-/** A copy of a tiled map: the arena's textures are shared, each use sets its own repeat. */
-function tiled(t: Texture | undefined, repeat: number): Texture | null {
-  if (!t) return null;
-  const c = t.clone();
-  c.wrapS = RepeatWrapping;
-  c.wrapT = RepeatWrapping;
-  c.repeat.set(repeat, repeat);
-  c.channel = 0;
-  return c;
-}
-
-/** A material from one of the arena's (UVs in world units, one tile every `tile`). */
-export function tiledMaterial(m: ArenaMaterial | undefined, tile: number, color = "#ffffff"): MeshStandardMaterial {
-  const mat = new MeshStandardMaterial({ color, roughness: 1, metalness: 0 });
-  if (!m) return mat;
-  mat.map = tiled(m.map, 1 / tile);
-  mat.normalMap = tiled(m.normalMap, 1 / tile);
-  const arm = tiled(m.arm, 1 / tile);
-  mat.aoMap = arm;
-  mat.roughnessMap = arm;
-  mat.metalnessMap = arm;
-  mat.metalness = 1;
-  return mat;
-}
 
 /**
  * The land's material: `base` (sand) where the vertex attribute `aSplat` is 0, `over` (forest ground, tiled every

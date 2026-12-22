@@ -18,10 +18,10 @@ import {
   type Vector3,
   Vector4,
 } from "three";
+import { eachLamp } from "../common/lamps";
+import { hash } from "../common/noise";
 import { OUT } from "./fire";
-import { eachLamp } from "./lamps";
 import { NIGHT_GLSL, type Night } from "./night";
-import { hash } from "./noise";
 import type { ShrinePlan } from "./plan";
 import type { SeasonLook } from "./season";
 import { mapleLeaf } from "./trees";

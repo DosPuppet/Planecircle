@@ -470,3 +470,13 @@ The user asked to rework the shrine arena into something more impressive: volume
 - **Scenery:** the great torii and the pagoda composed in the far corners, a headland and its garden pine, islets, a dark mirror of a bay with ice, petals, lotus or leaves by the season, tatami laid as a checkerboard with brocade and lacquer.
 - **Cost:** on the RTX 4080, a frame in High takes 1.9 ms instead of 7.4, in Medium 1.1 instead of 3.7; on an AMD Radeon 780M, 10.8 ms in High instead of 13.7, and about as much as before in Medium (5.7) and Low (4.5); about half the script everywhere. The scene is built once at load instead of twice, and its download goes from 18 to 9 MB.
 - **Shared code:** a diorama may draw its own mats, light the cards and bring its own post-processing (`diorama.ts`); the tavern and the neon city look the same.
+
+## 24. PLAN-AA: the neon city rebuilt (2026-12-22)
+
+After the shrine, the user asked for the same with the neon city. The scene was rebuilt in code around their earlier wishes for it (PLAN-Y). Plan and figures: `docs/plans/PLAN-AA.md`; conventions: `docs/ui.md` ("The neon city").
+
+- **City:** 82 buildings drawn by one shader, a room in its own perspective behind each lit window; a wall of signs at the end of an avenue the maglev and the flying cars cross, great screens facing us, a rooftop bar with its pool and its dancers, a dragon and carp of light; neon words drawn as glass tubes, katakana included.
+- **Light:** what does not move is baked once in a coarse volume that the walls, the rain and the smog read; what moves is lamps (the shrine's); the train's windows, the searchlights and the lines of light are solved in the shaders. The 37 lights of three.js are gone, and with them most real shadows: two lights cast them, the great screen and the pad's magenta sign.
+- **Under the cards:** black glass in hexagons on a wet landing pad, both mirroring the towers.
+- **Cost:** on the AMD Radeon 780M, a frame in High takes 7.4 ms instead of 18 to 22, in Medium 4 to 5 instead of 12.5; on the RTX 4080, 1.5 ms in High instead of 4 to 4.5; two to three times less script everywhere. The arena's download goes from 8.2 to 4.7 MB.
+- **Shared code:** what both dioramas use moved to `board3d/common/`; the shrine and the tavern look the same. The city's tests measure the clearance of everything that flies against every triangle of the city: they found cars entering buildings and the dragon crossing a sign.

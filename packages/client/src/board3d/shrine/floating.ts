@@ -4,8 +4,8 @@
  * their flowers in summer; maple leaves in autumn. Drawn once on a canvas.
  */
 import { CanvasTexture, RepeatWrapping, SRGBColorSpace } from "three";
+import { sequence } from "../common/noise";
 import type { Season } from "../diorama";
-import { sequence } from "./noise";
 import { mapleLeaf } from "./trees";
 import type { Floating } from "./water";
 

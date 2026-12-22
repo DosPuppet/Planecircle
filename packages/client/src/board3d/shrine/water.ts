@@ -15,7 +15,6 @@ import {
   LinearMipmapLinearFilter,
   Matrix4,
   Mesh,
-  type Object3D,
   PlaneGeometry,
   RepeatWrapping,
   RGBAFormat,
@@ -25,10 +24,10 @@ import {
   Vector3,
   Vector4,
 } from "three";
-import { planarReflection, REFLECT } from "../planar";
-import { eachLamp, WATER_REACH } from "./lamps";
+import { eachLamp, WATER_REACH } from "../common/lamps";
+import { fractal } from "../common/noise";
+import { planarReflection } from "../planar";
 import { NIGHT_GLSL, type Night } from "./night";
-import { fractal } from "./noise";
 import type { ShrinePlan } from "./plan";
 import { NIGHT_SKY, skyUniforms } from "./sky";
 
@@ -337,9 +336,4 @@ void main() {
       shore.dispose();
     },
   };
-}
-
-/** Puts a diorama object (and its children) in the planar reflection. */
-export function reflected(o: Object3D): void {
-  o.traverse((c) => c.layers.enable(REFLECT));
 }

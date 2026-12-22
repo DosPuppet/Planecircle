@@ -1,8 +1,9 @@
 /**
- * Noise for the shrine's shaders (PLAN-Z): textures computed once on the CPU from a hash of integers, then sampled by
- * the mist, the water, the snow and the clouds. Never a hash of floats inside a shader (`fract` of large products): it
- * may round differently from one cell to the next, depending on the graphics driver; neighboring cells then no longer
- * agree on their shared corners, and the noise breaks into blocks (PLAN-X's mist).
+ * Noise for the dioramas' shaders (PLAN-Z, PLAN-AA): textures computed once on the CPU from a hash of integers, then
+ * sampled by the shrine's mist, water, snow and clouds, and by the city's smog, clouds and wet roof. Never a hash of
+ * floats inside a shader (`fract` of large products): it may round differently from one cell to the next, depending on the
+ * graphics driver; neighboring cells then no longer agree on their shared corners, and the noise breaks into blocks
+ * (PLAN-X's mist).
  */
 import {
   Data3DTexture,

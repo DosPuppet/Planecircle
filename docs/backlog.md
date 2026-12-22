@@ -102,8 +102,7 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 
 ## PLAN-Y: not done (2026-10-22)
 
-- The neon city: no sound (rain, traffic, hum of the signs); the screens' lights are four (the nearest screens); judged on the RTX 4080 only, not yet on a modest GPU in Medium.
-- The neon city's shaders still compute two noises from a hash of floats (the puddles, `neon.ts` `wHash`; the searchlights' beams, `lighting.ts` `bHash`): the kind that broke the shrine's mist into blocks with some graphics drivers. To read from the textures of `shrine/noise.ts` if blocks show there.
+- The neon city: no sound (rain, traffic, hum of the signs). The rest was settled by PLAN-AA (every great screen a lamp, measured on a modest GPU, no hash of floats left in a shader).
 
 ## PLAN-Z: not done (2026-12-21)
 
@@ -111,6 +110,13 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 - The shrine's HDRI (1.6 MB) is still downloaded although the scene bakes its own sky: the arena's loader asks for one.
 - Held back for their cost: the mirror of the scenery in Medium (High only), the moon's shadows in Medium (High only).
 - On a phone held upright (the DOM board plays there today), the screen's sides cut the torii and the pagoda.
+
+## PLAN-AA: not done (2026-12-22)
+
+- The neon city's real shadows come from two lights only (the great screen at the corner, in High; the pad's magenta sign, in High and Medium). The train's light is cut by its pillars and the rail's posts but not by the cards; the cars', the drones' and the dragon's lamps cast none. The old city had up to ten lights with shadows, at more than twice the cost on the AMD chip.
+- The shade where things meet is for High only, as in the shrine.
+- Measured on the AMD chip in a headless Chrome on Windows: to confirm in the user's own browser. No real phone or tablet tried (an emulated 844×390 only).
+- What stands beyond the far edge is mostly seen in the wet deck; the opening flyover of "PLAN-X: not done" would show it.
 
 ## AI
 

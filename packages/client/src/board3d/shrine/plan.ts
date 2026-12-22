@@ -10,7 +10,9 @@
  * stands in the water of the far left corner, the fire basket before it; the pagoda on its island in the far right one,
  * a bridge to it from the stage; a headland with its pine on the left; islets on the far bay.
  */
+
 import type { Bounds } from "../arena";
+import { inUnits, smooth, unitFor } from "../common/units";
 import type { Places } from "../diorama";
 
 /** Land rising out of the bay: an ellipse, its top's height, the width of its shore. */
@@ -58,16 +60,7 @@ export interface ShrinePlan {
 /** The walkway around the battlefields. */
 export const WALK = 0.75;
 
-/** The table the scenery is drawn for: its rim's width and depth. */
-const WIDTH = 17.2;
-const DEPTH = 13;
-
-export const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-
-/** Value noise, deterministic (no Math.random: the same shores every time). The neon city reads it too. */
+/** Value noise, deterministic (no Math.random: the same shores every time). */
 function lattice(x: number, z: number): number {
   const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453;
   return s - Math.floor(s);
@@ -86,15 +79,9 @@ export function noise(x: number, z: number): number {
   return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
 }
 
-/** World units per unit of the diorama around a rim: the smaller of its width's and its depth's shares. */
-export function unitFor(rim: Bounds): number {
-  return Math.max(0.05, Math.min((rim.x1 - rim.x0) / WIDTH, (rim.z1 - rim.z0) / DEPTH));
-}
-
 export function shrinePlan(places: Places): ShrinePlan {
   const unit = unitFor(places.rim);
-  const scaled = (b: Bounds): Bounds => ({ x0: b.x0 / unit, x1: b.x1 / unit, z0: b.z0 / unit, z1: b.z1 / unit });
-  const rim = scaled(places.rim);
+  const { rim, mats, piles } = inUnits(places, unit);
   const stage = { x0: rim.x0 - WALK, x1: rim.x1 + WALK, z0: rim.z0 - WALK, z1: rim.z1 + WALK };
   const level = -0.62;
   const seabed = -1.7;
@@ -125,8 +112,8 @@ export function shrinePlan(places: Places): ShrinePlan {
   return {
     unit,
     rim,
-    mats: places.mats.map(scaled),
-    piles: places.piles.map(scaled),
+    mats,
+    piles,
     stage,
     deck: -0.06,
     level,

@@ -1,247 +1,265 @@
 /**
- * The neon city (PLAN-Y): the battlefields on a rooftop helipad over a megacity at night, always moving. Built in code,
- * dressed with the arena's CC0 materials (`tools/arena-assets.json`, arena "neon"); a lazy chunk of its own.
+ * The neon city (PLAN-Y, rebuilt in PLAN-AA): the battlefields on a rooftop pad over a megacity at night, in the rain,
+ * always moving. Built in code, dressed with the arena's CC0 materials (`tools/arena-assets.json`, arena "neon"); a lazy
+ * chunk of its own.
  *
- * The plan (`plan.ts`) lays out the roof and the city around the rim; `city.ts` builds the towers, the roof and the
- * deck; `signs.ts` the neon signs, screens, hologram and beacons; `traffic.ts` the streets' lights, flying cars,
- * drones, searchlights and the maglev; `weather.ts` the rain, the splashes and the steam. The deck is wet: puddles
- * reflect the city (a planar reflection at the highest quality). Its light: a cold glow from above, the sky's light
- * shifting with the ads' colors, and a big magenta sign humming on the left (the scene's fire light, its shadows).
+ * This module puts the parts together and runs their clock. Where things stand is the plan (`plan.ts`), in units of its
+ * own: `group` scales them to the table. What they share is the air (`air.ts`): the lamps, the baked light of the city
+ * (`glow.ts`), the searchlights, the dice. Under the table, the wet deck (`deck.ts`) and the black glass (`panels.ts`)
+ * mirror the towers. High and Medium march the smog after the scene (`smog.ts`); Low has none of it and stands still.
+ *
+ * Two of the scene's own lights serve here, with their shadows: the great screen over the far right corner (`key`), of the
+ * color of its ad, and the pad's magenta sign (`fire`).
  */
-import {
-  Color,
-  FogExp2,
-  Group,
-  type Light,
-  type MeshStandardMaterial,
-  type Scene,
-  Vector2,
-  type WebGLProgramParametersWithUniforms,
-} from "three";
-import type { Bounds } from "../arena";
+import { Color, Group, type Light, Mesh, type Object3D, Vector3, Vector4 } from "three";
+import { Joinery } from "../common/kit";
+import { createNoise, hash } from "../common/noise";
 import type { Diorama, DioramaContext, Places } from "../diorama";
-import { type PlanarReflection, planarReflection, REFLECT } from "../planar";
+import { planarReflection, REFLECT, reflected } from "../planar";
 import type { Quality } from "../quality";
-import { noise } from "../shrine/plan";
-import { reflected } from "../shrine/water";
-import { type City, createCity } from "./city";
-import { createLighting, createRig, type Lighting } from "./lighting";
+import { adAtlas } from "./ads";
+import { createAir, NEON } from "./air";
+import { openBar } from "./bar";
+import { createDeck } from "./deck";
+import { furnish, type Vent } from "./districts";
+import { cityGeometry, cityMaterial, type Faces } from "./facades";
+import { createHolograms } from "./holograms";
+import { createPanels } from "./panels";
 import { type NeonPlan, neonPlan } from "./plan";
-import { createSigns, type Signs } from "./signs";
-import { hexMat } from "./textures";
-import { createTraffic, type Traffic } from "./traffic";
-import { createWeather, type Weather } from "./weather";
+import { createRooftop, PAD_SIGNS } from "./rooftop";
+import { createScreens, type Screens } from "./screens";
+import { createSheen } from "./sheen";
+import { hangSigns } from "./signs";
+import { cityImage, HAZE_GLSL } from "./smog";
+import { surface } from "./surface";
+import { createTraffic } from "./traffic";
+import { Tubes } from "./tubes";
+import { createWeather } from "./weather";
+import { cityworks } from "./works";
 
-const DETAIL: Record<Quality, { amount: number }> = {
-  high: { amount: 1 },
-  medium: { amount: 0.6 },
-  low: { amount: 0.4 },
+interface Detail {
+  /** The mirror: its size, the frames between two pictures (0: only when the scene is built), the deck's samples of it. */
+  mirror: number;
+  every: number;
+  taps: number;
+  /** Flying cars (a share), drops, splashes, puffs of steam to a vent. */
+  cars: number;
+  rain: number;
+  splashes: number;
+  puffs: number;
+}
+
+const DETAIL: Record<Quality, Detail> = {
+  high: { mirror: 0.5, every: 1, taps: 5, cars: 1, rain: 1500, splashes: 240, puffs: 9 },
+  medium: { mirror: 0.3, every: 2, taps: 4, cars: 0.7, rain: 800, splashes: 120, puffs: 6 },
+  low: { mirror: 0.3, every: 0, taps: 3, cars: 0.6, rain: 0, splashes: 0, puffs: 0 },
 };
 
-/** The big sign's light: its strength and its fall-off. */
-const SIGN = 7;
-const SIGN_DECAY = 1.6;
-
-/**
- * The deck's wet patches: puddles where a noise is high, darker and glossy; the rain's ripples in them (rings born at
- * random, spreading and fading, drawn per pixel into the surface's normal); at the highest quality they mirror the
- * city, the mirror broken by the ripples.
- */
-function wetDeck(material: MeshStandardMaterial, planar: PlanarReflection, time: { value: number }) {
-  const uniforms = { uReflect: { value: planar.texture }, uReflectMatrix: { value: planar.matrix }, uTime: time };
-  material.onBeforeCompile = (shader: WebGLProgramParametersWithUniforms) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = `varying vec3 vWetPos;\n${shader.vertexShader.replace(
-      "#include <begin_vertex>",
-      "#include <begin_vertex>\nvWetPos = (modelMatrix * vec4(transformed, 1.0)).xyz;",
-    )}`;
-    shader.fragmentShader = `varying vec3 vWetPos;
-uniform sampler2D uReflect;
-uniform mat4 uReflectMatrix;
-uniform float uTime;
-float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
-float wNoise(vec2 p) {
-  vec2 i = floor(p); vec2 f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f);
-  return mix(mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x), mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x), u.y);
-}
-// Rain ripples: in each cell a drop lands at its own moment, its ring spreading and fading; the slope of the rings.
-vec2 wRipples(vec2 p, float t) {
-  vec2 cell = floor(p);
-  vec2 f = fract(p);
-  vec2 slope = vec2(0.0);
-  for (int j = -1; j <= 1; j++)
-    for (int i = -1; i <= 1; i++) {
-      vec2 o = vec2(float(i), float(j));
-      float h = wHash(cell + o);
-      vec2 c = o + vec2(wHash(cell + o + 7.1), wHash(cell + o + 3.3));
-      float life = fract(t * 1.1 + h * 7.0);
-      vec2 d = f - c;
-      float r = length(d);
-      float ring = r - life * 0.85;
-      float wave = sin(ring * 42.0) * exp(-ring * ring * 90.0) * (1.0 - life) * (1.0 - life);
-      slope += (r > 0.001 ? d / r : vec2(0.0)) * wave;
-    }
-  return slope;
-}
-${shader.fragmentShader
-  .replace(
-    "#include <color_fragment>",
-    `#include <color_fragment>
-  float wet = smoothstep(0.46, 0.6, wNoise(vWetPos.xz * 0.55) * 0.7 + wNoise(vWetPos.xz * 1.7) * 0.3);
-  diffuseColor.rgb *= 1.0 - 0.45 * wet;
-  vec2 wRip = (wRipples(vWetPos.xz * 3.2, uTime) + 0.6 * wRipples(vWetPos.xz * 5.1 + 11.0, uTime * 1.3)) * wet;`,
-  )
-  .replace(
-    "#include <roughnessmap_fragment>",
-    `#include <roughnessmap_fragment>
-  roughnessFactor = mix(roughnessFactor, 0.04, wet);`,
-  )
-  .replace(
-    "#include <normal_fragment_maps>",
-    `#include <normal_fragment_maps>
-  normal = normalize(mix(normal, normalize(normal + (viewMatrix * vec4(-wRip.x, 0.0, -wRip.y, 0.0)).xyz * 0.35), wet));`,
-  )
-  .replace(
-    "#include <opaque_fragment>",
-    `#ifdef WET_PLANAR
-  vec3 wMirror = texture2DProj(uReflect, uReflectMatrix * vec4(vWetPos.x - wRip.x * 0.05, vWetPos.y, vWetPos.z - wRip.y * 0.05, 1.0)).rgb;
-  float wFacing = max(dot(normalize(vViewPosition), normal), 0.0);
-  outgoingLight += wMirror * wet * (0.25 + 0.75 * pow(1.0 - wFacing, 3.0));
-  #endif
-  #include <opaque_fragment>`,
-  )}`;
-  };
-  material.customProgramCacheKey = () => "neon-wet-deck";
-  return {
-    set(on: boolean) {
-      uniforms.uReflect.value = planar.texture;
-      material.defines = on ? { WET_PLANAR: "" } : {};
-      material.needsUpdate = true;
-    },
-  };
-}
-
-function lightsReflected(scene: Scene) {
-  scene.traverse((o) => {
-    if ((o as Light).isLight) o.layers.enable(REFLECT);
-  });
+/** A part of the scenery: what it draws, how it moves. */
+interface Part {
+  objects?: Object3D[];
+  update?(time: number): void;
+  dispose(): void;
 }
 
 export function createNeon(ctx: DioramaContext): Diorama {
   const group = new Group();
-  const night = new Color("#0a0716");
-  ctx.scene.background = night;
-  ctx.scene.fog = new FogExp2(new Color("#1a0f2e"), 0.028);
-  // The city's glow from above, cold; the sky's light, magenta over violet.
-  ctx.key.color.set("#8ea6ff");
-  ctx.key.intensity = 0.7;
-  ctx.key.position.set(6, 20, -10);
-  ctx.hemi.color.set("#6a2a8a");
-  ctx.hemi.groundColor.set("#120a26");
-  ctx.hemi.intensity = 0.7;
-  const skyBase = ctx.hemi.color.clone();
-  ctx.fire.color.set("#ff2bd6");
-  ctx.fire.decay = SIGN_DECAY;
+  const noise = createNoise();
+  const air = createAir(noise);
+  const sheen = createSheen();
+  const atlas = adAtlas(ctx.renderer.capabilities.getMaxAnisotropy());
+  const u = air.uniforms;
+  const eye = { value: new Vector3() };
+  const train = { uTrain: { value: new Vector4(0, 0, 0, 0) }, uTrainColor: { value: new Color(0, 0, 0) } };
+
+  ctx.scene.background = new Color("#05060c");
+  ctx.scene.fog = null;
+  // The fixed part of the light kept low: what moves (the screen, the signs, the train) shows on the cards.
+  ctx.scene.environmentIntensity = 0.25;
+  ctx.key.intensity = 0.72;
+  ctx.hemi.color.set("#5560a8");
+  ctx.hemi.groundColor.set("#140a1e");
+  ctx.hemi.intensity = 0.26;
+  ctx.fire.color.set(PAD_SIGNS.left.color);
+  ctx.fire.decay = 1.7;
   ctx.fire.distance = 0;
-  // The real lights, for good (a light added later compiles every material again): the modules place and drive them.
-  const rig = createRig();
-  group.add(...rig.lights);
-  const maxTextures = ctx.renderer.capabilities.maxTextures;
-  ctx.scene.add(group);
-  lightsReflected(ctx.scene);
-  ctx.scene.remove(group);
-  const rainTime = { value: 0 };
-  // The mats: dark, a faint grid.
-  const grid = hexMat();
-  grid.repeat.set(1 / 1.2, 1 / 1.2);
-  ctx.mats.map = grid;
-  ctx.mats.normalMap = null;
-  ctx.mats.aoMap = null;
-  ctx.mats.roughnessMap = null;
-  ctx.mats.metalnessMap = null;
-  ctx.mats.color.set("#c8cce0");
-  ctx.mats.roughness = 0.55;
-  ctx.mats.metalness = 0.2;
-  ctx.mats.emissive = new Color("#0b1630");
-  ctx.mats.normalScale = new Vector2(1, 1);
-  ctx.mats.needsUpdate = true;
+  ctx.scene.traverse((o) => {
+    if ((o as Light).isLight) o.layers.enable(REFLECT);
+  });
 
   let quality = ctx.quality;
-  rig.shadows(quality, maxTextures);
-  let rim: Bounds | null = null;
-  let parts: {
-    plan: NeonPlan;
-    city: City;
-    signs: Signs;
-    traffic: Traffic;
-    weather: Weather;
-    planar: PlanarReflection;
-    wet: ReturnType<typeof wetDeck>;
-    lighting: Lighting;
-  } | null = null;
+  let places: Places | null = null;
+  let plan: NeonPlan | null = null;
+  let parts: Part[] = [];
+  let screens: Screens | null = null;
+  let frame = 0;
+  let mirrorDue = true;
 
   const clear = () => {
-    if (!parts) return;
-    group.remove(parts.city.group, parts.signs.group, parts.traffic.group, parts.weather.group, parts.lighting.group);
-    parts.city.dispose();
-    parts.signs.dispose();
-    parts.traffic.dispose();
-    parts.weather.dispose();
-    parts.lighting.dispose();
-    parts.planar.dispose();
-    parts = null;
+    group.clear();
+    for (const p of parts) p.dispose();
+    parts = [];
+    screens = null;
+    air.lamps.clear();
   };
 
-  let clock = 0;
   const build = () => {
-    if (!rim) return;
+    if (!places) return;
     clear();
-    const plan = neonPlan(rim);
-    const amount = DETAIL[quality].amount;
-    const city = createCity(plan, ctx.arena.materials);
-    const planar = planarReflection(city.deck, () => plan.deck);
-    const wet = wetDeck(city.deck.material as MeshStandardMaterial, planar, rainTime);
-    planar.set(quality === "high", 0.5);
-    wet.set(quality === "high");
-    const signs = createSigns({ plan, camera: ctx.camera, beacons: city.beacons, lights: rig.screens });
-    const traffic = createTraffic({ plan, camera: ctx.camera, amount, trainLight: rig.train });
-    const weather = createWeather({ plan, camera: ctx.camera, vents: city.vents, amount });
-    const lighting = createLighting({ plan, camera: ctx.camera, rig, beacons: signs.beaconSpots });
-    // The big sign's light: on the roof's left, near the far corner, over the parapet.
-    ctx.fire.position.set(plan.roof.x0 + 0.2, plan.deck + 1.4, plan.stage.z0 + 0.9);
-    for (const o of [city.group, signs.group, traffic.group]) reflected(o);
-    group.add(city.group, signs.group, traffic.group, weather.group, lighting.group);
-    parts = { plan, city, signs, traffic, weather, planar, wet, lighting };
+    plan = neonPlan(places);
+    const p = plan;
+    const { roof } = p;
+    const detail = DETAIL[quality];
+    const low = quality === "low";
+    const haze = low ? HAZE_GLSL : undefined;
+    group.scale.setScalar(p.unit);
+    group.updateMatrixWorld(true);
+    u.uUnit.value = 1 / p.unit;
+    eye.value.copy(ctx.camera.position).divideScalar(p.unit);
+    sheen.lay(p);
+    ctx.key.position.set(roof.x1 + 4, 9, roof.z0 - 5).multiplyScalar(p.unit);
+    ctx.fire.position.set(roof.x0 + PAD_SIGNS.left.at, 0.62, roof.z0 + 0.62).multiplyScalar(p.unit);
+    ctx.fire.intensity = 5 * p.unit ** ctx.fire.decay;
+
+    // The streets' light: the colors of their shops, block by block, over an amber haze.
+    const c = new Color();
+    air.glow.lay(
+      p,
+      (x, z) => {
+        const k = hash(Math.floor(x / 7), Math.floor(z / 7), 1);
+        c.set(NEON[Math.floor(k * NEON.length)] as string).multiplyScalar(1.1);
+        return c.add(new Color("#ff8a3c").multiplyScalar(1.3)).add(new Color(x < 0 ? "#0a6a90" : "#90107a").multiplyScalar(0.5));
+      },
+      6,
+    );
+
+    // What the city is made of: each part adds its frames to the works, its tubes to the signs, its light to the air.
+    const works = new Joinery();
+    const tubes = new Tubes();
+    const vents: Vent[] = [];
+    const floors: ((f: Faces) => void)[] = [];
+    const faces = (add: (f: Faces) => void) => {
+      floors.push(add);
+    };
+    const boards = hangSigns({ plan: p, air, works, tubes });
+    furnish({ plan: p, works, air, tubes, vents, faces });
+    const bar = openBar({ plan: p, works, air, tubes, faces });
+    screens = createScreens({ displays: p.displays, boards, works, air, atlas, eye, haze: low });
+    const top = createRooftop({ plan: p, air, sheen, train, tubes, vents });
+    const right = PAD_SIGNS.right;
+    air.lamps.add({
+      at: { x: roof.x1 - right.at, y: 0.62, z: roof.z0 + 0.62 },
+      color: right.color,
+      power: 3.6,
+      reach: 6,
+      glow: 0.5,
+    });
+    const beacons = top.beacons.map((at) => air.lamps.add({ at, color: "#ff2020", power: 1, reach: 2.4, glow: 0.35 }));
+    const holograms = createHolograms({ plan: p, air, pool: bar.pool, lamps: !low });
+    const traffic = createTraffic({ plan: p, air, eye, train, screens, amount: detail.cars, lamps: !low, haze });
+    const weather = createWeather({ plan: p, air, vents, rain: detail.rain, splashes: detail.splashes, puffs: detail.puffs });
+    air.glow.bake();
+
+    const geometry = cityGeometry(p, (f) => {
+      for (const add of floors) add(f);
+    });
+    const material = cityMaterial(air, eye, { rooms: !low, lamps: !low, haze });
+    const city = new Mesh(geometry, material);
+    city.renderOrder = 4;
+    const twin = new Mesh(geometry, cityMaterial(air, eye, { rooms: false, lamps: false, haze: HAZE_GLSL }));
+    twin.layers.set(REFLECT);
+    const frames = new Mesh(works.build(), cityworks(air, eye, { lamps: !low, haze }));
+    frames.renderOrder = 2;
+    const signs = tubes.build(air);
+    const deck = createDeck({ plan: p, materials: ctx.arena.materials, air, sheen, train });
+    const panels = createPanels({ plan: p, air, sheen, train });
+    const mirror = planarReflection(deck.trigger, () => p.deck * p.unit, {
+      bare: true,
+      soft: true,
+      due() {
+        const due = mirrorDue;
+        mirrorDue = false;
+        return due;
+      },
+    });
+    mirror.set(true, detail.mirror);
+    deck.setMirror(detail.taps);
+    sheen.uniforms.uReflect.value = mirror.texture;
+    sheen.uniforms.uReflectMatrix.value = mirror.matrix;
+    mirrorDue = true;
+    for (const o of [frames, signs.mesh, screens.mesh, holograms.mesh, ...traffic.mirrored]) reflected(o);
+    for (const o of traffic.unseen) o.traverse((x) => x.layers.set(REFLECT));
+
+    parts = [
+      { objects: [deck.trigger, deck.mesh], dispose: deck.dispose },
+      {
+        objects: [city, twin],
+        dispose() {
+          geometry.dispose();
+          material.dispose();
+          twin.material.dispose();
+        },
+      },
+      {
+        objects: [frames],
+        dispose() {
+          frames.geometry.dispose();
+          frames.material.dispose();
+        },
+      },
+      { objects: [signs.mesh], dispose: signs.dispose },
+      { objects: [screens.mesh], update: screens.update, dispose: screens.dispose },
+      { objects: [panels.mesh], dispose: panels.dispose },
+      {
+        objects: [top.mesh, ...top.fans],
+        update(time) {
+          top.update(time);
+          beacons.forEach((lamp, i) => {
+            air.lamps.shine(lamp, 0.15 + 1.6 * Math.max(0, Math.sin(time * 2.5 + i * 1.7)) ** 6);
+          });
+        },
+        dispose: top.dispose,
+      },
+      { objects: [holograms.mesh], update: holograms.update, dispose: holograms.dispose },
+      { objects: [...traffic.objects, ...traffic.unseen], update: traffic.update, dispose: traffic.dispose },
+      { objects: weather.objects, dispose: weather.dispose },
+      { dispose: () => mirror.dispose() },
+    ];
+    for (const o of parts.flatMap((part) => part.objects ?? [])) group.add(o);
     step(clock);
   };
 
+  let clock = 0;
+  const white = new Color("#dfe8ff");
   // Development: `?shrineTime=` pins the diorama's clock (a screenshot of a given moment).
   const pinned = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get("shrineTime") ?? Number.NaN) : Number.NaN;
   const step = (now: number) => {
-    if (!parts) return;
-    const t = Number.isNaN(pinned) ? now : pinned;
-    rainTime.value = t;
-    parts.signs.update(t);
-    parts.traffic.update(t);
-    parts.lighting.update(t, parts.traffic.vehicles, parts.traffic.drones);
-    parts.weather.update(t, parts.signs.hue);
-    // The big sign hums, and now and then stutters off.
-    const out = noise(Math.floor(t * 4), 7) < 0.06 ? 0.15 : 1;
-    ctx.fire.intensity = SIGN * out * (0.9 + 0.1 * Math.sin(t * 60) * Math.sin(t * 7));
-    // The sky's light follows the ads' colors.
-    ctx.hemi.color.copy(skyBase).lerp(parts.signs.hue, 0.35);
+    if (!plan) return;
+    const time = Number.isNaN(pinned) ? now : pinned;
+    u.uTime.value = time;
+    for (const p of parts) p.update?.(time);
+    // The great screen over the corner: its ad's color, on the table.
+    if (screens) ctx.key.color.copy(screens.shed(1)).lerp(white, 0.58);
+    air.lamps.chart(eye.value, 0);
+    const { every } = DETAIL[quality];
+    frame++;
+    if (every > 0 && frame % every === 0) mirrorDue = true;
   };
 
   return {
     group,
     fireLit: true,
-    get liveShadows() {
-      return quality !== "low";
-    },
+    ownMats: true,
     fps: (q: Quality) => (q === "high" ? 60 : q === "medium" ? 30 : 0),
-    layout(places: Places) {
-      rim = places.rim;
+    layout(at: Places) {
+      places = at;
       build();
+    },
+    dressCard(material) {
+      surface(material, air, sheen, train, { lamps: 0.5, lines: 0.5, own: 0.08 });
+    },
+    post(samples: number) {
+      return cityImage(ctx.renderer, ctx.scene, ctx.camera, air, noise.volume, quality, samples);
     },
     update(_dt: number, time: number) {
       clock = time;
@@ -250,13 +268,14 @@ export function createNeon(ctx: DioramaContext): Diorama {
     setQuality(q: Quality) {
       if (q === quality) return;
       quality = q;
-      rig.shadows(q, maxTextures);
       build();
     },
     dispose() {
       clear();
-      grid.dispose();
-      ctx.scene.fog = null;
+      atlas.texture.dispose();
+      air.dispose();
+      sheen.dispose();
+      noise.dispose();
     },
   };
 }

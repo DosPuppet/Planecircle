@@ -4,7 +4,7 @@
  * light coming through them. One patch, chained after any earlier one; the materials of a kind share their program.
  */
 import { type MeshStandardMaterial, ShaderChunk, type WebGLProgramParametersWithUniforms } from "three";
-import { eachLamp } from "./lamps";
+import { lampsGlsl } from "../common/lamps";
 import { NIGHT_GLSL, type Night } from "./night";
 
 export interface Surface {
@@ -99,38 +99,6 @@ ${lampsGlsl(lamps, through)}${o.own ? `reflectedLight.indirectDiffuse += materia
   material.customProgramCacheKey = () => `${key}|${patch}`;
   material.needsUpdate = true;
   return material;
-}
-
-/** The lamps within reach: a diffuse light that wraps a little around the shape, a highlight. */
-function lampsGlsl(share: number, through: number): string {
-  if (share <= 0) return "";
-  return /* glsl */ `{
-  vec3 lN = inverseTransformDirection(normal, viewMatrix);
-  vec3 lV = normalize(cameraPosition * uUnit - vPlace);
-  float lA = max(material.roughness * material.roughness, 0.012);
-  float lA2 = lA * lA;
-  vec3 lDiffuse = vec3(0.0);
-  vec3 lSpecular = vec3(0.0);
-  ${eachLamp(
-    "solid",
-    "vPlace.xz",
-    `vec3 d = uLampAt[i].xyz - vPlace;
-    float d2 = dot(d, d);
-    float reach = uLampAt[i].w;
-    if (d2 > reach * reach) continue;
-    vec3 L = d * inversesqrt(d2 + 1e-4);
-    vec3 light = uLampColor[i].rgb * lampFall(d2, reach);
-    float nl = dot(lN, L);
-    lDiffuse += light * max(0.0, (nl + 0.18) / 1.18)${through > 0 ? ` + light * max(0.0, -nl) * ${fixed(through)}` : ""};
-    vec3 H = normalize(L + lV);
-    float nh = max(dot(lN, H), 0.0);
-    float q = nh * nh * (lA2 - 1.0) + 1.0;
-    lSpecular += light * max(nl, 0.0) * lA2 / (12.57 * q * q * mix(0.35, 1.0, lA));`,
-  )}
-  reflectedLight.directDiffuse += lDiffuse * material.diffuseContribution * ${fixed(share)} * RECIPROCAL_PI;
-  reflectedLight.directSpecular += lSpecular * material.specularColorBlended * ${fixed(share)};
-}
-`;
 }
 
 /** Snow lying on what faces the sky: its edge broken by a grain, its surface soft, a few crystals glinting. */

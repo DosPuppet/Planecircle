@@ -21,9 +21,10 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { Bounds } from "../arena";
-import { type Joinery, PAINTS, swept } from "./kit";
+import type { Joinery } from "../common/kit";
+import { fractal, hash } from "../common/noise";
+import { PAINTS, swept } from "./kit";
 import type { Night } from "./night";
-import { fractal, hash } from "./noise";
 import type { ShrinePlan } from "./plan";
 import { surface } from "./surface";
 

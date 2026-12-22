@@ -1,8 +1,9 @@
 /**
- * The shrine's lamps (PLAN-Z): every lantern, spirit flame and lit window lights what stands around it, without a light
- * of three.js for each (a scene light costs on every pixel, and one more compiles every material again). Their places
- * and colors sit in two uniform arrays that the materials (`surface.ts`), the water and the mist share. No shadows: the
- * moon and the fire cast them.
+ * A diorama's lamps (PLAN-Z, PLAN-AA): every lantern, spirit flame and lit window of the shrine, every screen, flying car
+ * and hologram of the city lights what stands around it, without a light of three.js for each (a scene light costs on
+ * every pixel, and one more compiles every material again). Their places and colors sit in two uniform arrays that the
+ * materials (each diorama's `surface.ts`), the water and the mist share. No shadows: the diorama's key light and its fire
+ * cast them. (The city's lights that never change are baked instead: `neon/glow.ts`.)
  *
  * A pixel never goes through them all: the ground is cut into cells, and a small texture (the lamps' map), written again
  * at each frame, lists for each cell the few lamps that matter there, once for the solid things, once for the water, once
@@ -23,7 +24,7 @@ import {
 export const MAX_LAMPS = 64;
 
 /** The map: its first corner, its cells (diorama units a side, how many); the lamps a cell holds at most. */
-export const MAP = { x0: -20, z0: -15, cell: 0.8, nx: 50, nz: 34 } as const;
+const MAP = { x0: -20, z0: -15, cell: 0.8, nx: 50, nz: 34 } as const;
 export const SLOTS = 24;
 
 /** The map's lists. */
@@ -225,4 +226,38 @@ export function eachLamp(list: keyof typeof LISTS, at: string, body: string): st
     ${body}
   }
 }`;
+}
+
+const fixed = (n: number) => n.toFixed(4);
+
+/** The lamps within reach: a diffuse light that wraps a little around the shape, a highlight. */
+export function lampsGlsl(share: number, through: number): string {
+  if (share <= 0) return "";
+  return /* glsl */ `{
+  vec3 lN = inverseTransformDirection(normal, viewMatrix);
+  vec3 lV = normalize(cameraPosition * uUnit - vPlace);
+  float lA = max(material.roughness * material.roughness, 0.012);
+  float lA2 = lA * lA;
+  vec3 lDiffuse = vec3(0.0);
+  vec3 lSpecular = vec3(0.0);
+  ${eachLamp(
+    "solid",
+    "vPlace.xz",
+    `vec3 d = uLampAt[i].xyz - vPlace;
+    float d2 = dot(d, d);
+    float reach = uLampAt[i].w;
+    if (d2 > reach * reach) continue;
+    vec3 L = d * inversesqrt(d2 + 1e-4);
+    vec3 light = uLampColor[i].rgb * lampFall(d2, reach);
+    float nl = dot(lN, L);
+    lDiffuse += light * max(0.0, (nl + 0.18) / 1.18)${through > 0 ? ` + light * max(0.0, -nl) * ${fixed(through)}` : ""};
+    vec3 H = normalize(L + lV);
+    float nh = max(dot(lN, H), 0.0);
+    float q = nh * nh * (lA2 - 1.0) + 1.0;
+    lSpecular += light * max(nl, 0.0) * lA2 / (12.57 * q * q * mix(0.35, 1.0, lA));`,
+  )}
+  reflectedLight.directDiffuse += lDiffuse * material.diffuseContribution * ${fixed(share)} * RECIPROCAL_PI;
+  reflectedLight.directSpecular += lSpecular * material.specularColorBlended * ${fixed(share)};
+}
+`;
 }

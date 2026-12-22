@@ -5,8 +5,8 @@
  * shafts in the mist): `moonPass`, read from two textures, so its shadows are soft and cost one lookup each.
  */
 import { type Texture, Vector3, Vector4 } from "three";
-import { LAMPS_GLSL, LampField } from "./lamps";
-import type { Noise } from "./noise";
+import { LAMPS_GLSL, LampField } from "../common/lamps";
+import type { Noise } from "../common/noise";
 
 /**
  * The moon's direction from the table: over the far left, about 36 degrees up. The camera looks down at the bay and sees

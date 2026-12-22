@@ -24,10 +24,10 @@ import {
   type WebGLProgramParametersWithUniforms,
 } from "three";
 import type { ArenaMaterial } from "../assets";
-import { tiledMaterial } from "./ground";
-import { merged, tube } from "./kit";
+import { merged, tube } from "../common/kit";
+import { tiledMaterial } from "../common/materials";
+import { hash, sequence } from "../common/noise";
 import type { Night } from "./night";
-import { hash, sequence } from "./noise";
 import type { Mound, ShrinePlan } from "./plan";
 import type { Foliage, SeasonLook, Tile, TreeKind } from "./season";
 import { surface } from "./surface";

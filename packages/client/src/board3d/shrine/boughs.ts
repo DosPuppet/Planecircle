@@ -4,9 +4,9 @@
  * Drawn once on a canvas: white where the moon shines; the middle of the battlefields left clear.
  */
 import { CanvasTexture, ClampToEdgeWrapping, LinearFilter, LinearMipmapLinearFilter } from "three";
+import { sequence } from "../common/noise";
 import type { Season } from "../diorama";
 import { BOUGHS_AT } from "./night";
-import { sequence } from "./noise";
 import { mapleLeaf } from "./trees";
 
 const SIZE = 1024;

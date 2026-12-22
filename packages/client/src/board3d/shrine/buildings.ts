@@ -5,7 +5,8 @@
  * the stories are tall and the eaves short enough for the lit windows to show under each roof.
  */
 import { BoxGeometry, CatmullRomCurve3, CylinderGeometry, LatheGeometry, Matrix4, SphereGeometry, Vector2, Vector3 } from "three";
-import { curvedBeam, Joinery, PAINTS, snowRidge, swept, type Triple, tiledRoof, tube } from "./kit";
+import { Joinery, type Triple, tube } from "../common/kit";
+import { curvedBeam, PAINTS, snowRidge, swept, tiledRoof } from "./kit";
 
 const TURNS = [0, 1, 2, 3].map((k) => (k * Math.PI) / 2);
 

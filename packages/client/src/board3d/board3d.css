@@ -31,6 +31,37 @@
   bottom: 0;
   z-index: 5;
 }
+/* The HUD's small words over a scene that may shine behind them (a neon sign, a lit window): lighter, on darker chips,
+   the loose ones with a shadow. */
+.board3d :is(.player-bar, .phase-bar) {
+  --dim: #c3cdd9;
+  --chip: rgba(5, 8, 14, 0.62);
+  text-shadow:
+    0 0 4px rgba(0, 0, 0, 0.85),
+    0 1px 2px #000;
+}
+.board3d .turn-chip {
+  text-shadow: none;
+}
+.board3d :is(.phase-turn, .phase:not(.current)),
+.board3d .player-counts > :is(span:not([class]), .gy-button) {
+  background: var(--chip);
+}
+.board3d .phase.current.me {
+  background: color-mix(in srgb, var(--me) 26%, var(--chip));
+}
+.board3d .phase.current.opp {
+  background: color-mix(in srgb, var(--opp) 26%, var(--chip));
+}
+.board3d .phase-turn {
+  align-self: flex-start;
+  padding: 0 7px;
+  border-radius: var(--r-1);
+}
+.board3d .player-counts > .gy-button {
+  padding: 1px 8px;
+  border-radius: 999px;
+}
 /* Battlefields: transparent zones over their projection, holding the card proxies (no mat, no scroll and no CSS tilt:
    the table itself is in 3D). */
 .game .board.board3d .battlefield.bf3d {

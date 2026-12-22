@@ -27,8 +27,8 @@ import {
   Vector3,
   type WebGLProgramParametersWithUniforms,
 } from "three";
+import { merged, placed } from "../common/kit";
 import type { Season } from "../diorama";
-import { merged, placed } from "./kit";
 import type { Night } from "./night";
 import { loop } from "./paths";
 import { noise, type ShrinePlan } from "./plan";
