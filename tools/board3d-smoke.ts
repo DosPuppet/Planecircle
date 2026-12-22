@@ -11,8 +11,9 @@
  *   board, turned to landscape it draws the 3D board;
  * - the arena (data/arena/<id>/, `npm run arena-assets`) dresses the table when it was built; without it (an empty
  *   manifest), the plain table, without errors;
- * - the dioramas (PLAN-X's shrine, PLAN-Y's neon city), chosen in the settings: drawn, animated between moves at their
- *   quality's rate, still in Low.
+ * - each arena's diorama (the tavern, the shrine, the neon city), chosen in the settings: still in Low, which SwiftShader
+ *   draws with the processor, its clock stopped with the drawing (nothing jumps at the next move); built again in Medium,
+ *   alive between moves.
  * Screenshots in test-results/board3d/.
  *
  * Requires: `npm run dev` running (restarted after an engine change).
@@ -29,6 +30,7 @@ type DevWindow = {
     getState(): {
       startGame(deck: [number, string][], ais: [number, string][][], sandbox: Record<string, Side>): void;
       view: { viewer: string; pending: { kind: string; player: string } | null; turn: { active: string; step: string } } | null;
+      setQuality3d(q: "high" | "medium" | "low"): void;
     };
   };
   __board3d?: {
@@ -38,6 +40,7 @@ type DevWindow = {
     arenaShown(): boolean;
     diorama(): string | null;
     ambient(): number;
+    clock(): number;
     quality(): string;
     particles(): number;
     renders(): number;
@@ -308,7 +311,7 @@ if (built) {
     .waitForFunction(() => (window as unknown as DevWindow).__board3d?.arenaShown(), null, { timeout: 60_000 })
     .then(() => true)
     .catch(() => false);
-  check(shown, "the arena (props, wood, light) dresses the table");
+  check(shown, "the arena (its hall, its lights) dresses the table");
 } else console.log("(arena not built: npm run arena-assets)");
 await page.screenshot({ path: `${OUT}/3-board-1280.png` });
 await aligned(page, "1280×720");
@@ -337,71 +340,88 @@ check(high.quality === "high" && high.idle, "high quality (shadows, rims, bloom)
 await g.page.screenshot({ path: `${OUT}/5-high-quality.png`, timeout: 120_000 });
 await g.close();
 
-// 3d. The fireplace (with the arena, at the normal pace): between two moves its fire wavers, a few frames a second,
-// never the full rate.
-if (built) {
+// 3d. Each arena, chosen before the game: its diorama, still in Low once the board has settled (drawn by the processor;
+// with a graphics card it lives in Low too: `quality.test.ts`); then, the quality changed during the game, alive between
+// moves in Medium (30 pictures a second; one every second or two in SwiftShader). One page for both: loading takes longer
+// than all the rest.
+for (const diorama of ["tavern", "shrine", "neon"].filter((id) => existsSync(`data/arena/${id}/manifest.json`))) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-  const fp = await ctx.newPage();
-  await fp.goto("http://localhost:5173/?board3d=force&quality=medium", { timeout: 120_000 });
-  await fp.evaluate(([deck, sb]) => (window as unknown as DevWindow).__mtgx.getState().startGame(deck, [deck], sb), [
+  await ctx.addInitScript((id) => localStorage.setItem("planecircle.arena3d", id), diorama);
+  const sp = await ctx.newPage();
+  sp.on("pageerror", (e) => errors.push(e.message));
+  await sp.goto("http://localhost:5173/?board3d=force&quality=low", { timeout: 120_000 });
+  await sp.evaluate(([deck, sb]) => (window as unknown as DevWindow).__mtgx.getState().startGame(deck, [deck], sb), [
     DECK,
     { p1: ME, p2: OPP },
   ] as const);
-  await fp.getByRole("button", { name: "Garder" }).click({ timeout: 120_000 });
-  await fp.waitForFunction("window.__board3d && window.__board3d.arenaShown()", null, { timeout: 60_000 }).catch(() => {});
-  const fire = await fp.evaluate(async () => {
+  await sp.getByRole("button", { name: "Garder" }).click({ timeout: 120_000 });
+  await sp.locator(".board3d-loading").waitFor({ state: "detached", timeout: 120_000 });
+  // Settled: the AI has played (it may begin, and cast a spell) and the game waits for you, its animation is over (ten
+  // frames or so), the card images have come. Then, nothing.
+  const still = await sp.evaluate(async () => {
     const w = window as unknown as DevWindow;
-    await new Promise((r) => setTimeout(r, 1500));
+    await new Promise((r) => setTimeout(r, 3000));
+    for (let i = 0; i < 600; i++) {
+      const view = w.__mtgx.getState().view;
+      if (view && view.pending?.player === view.viewer && !w.__board3d?.drawing()) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     const before = w.__board3d?.renders() ?? 0;
-    await new Promise((r) => setTimeout(r, 2000));
-    return (w.__board3d?.renders() ?? 0) - before;
+    await new Promise((r) => setTimeout(r, 4000));
+    const renders = w.__board3d?.renders() ?? 0;
+    return {
+      diorama: w.__board3d?.diorama(),
+      rate: w.__board3d?.ambient(),
+      frames: renders - before,
+      renders,
+      clock: w.__board3d?.clock() ?? 0,
+    };
   });
-  check(fire > 0 && fire <= 45, "the fireplace's fire wavers at 20 frames a second at most", fire);
+  await sp.screenshot({ path: `${OUT}/5b-${diorama}-low.png`, timeout: 120_000 });
+  check(
+    still.diorama === diorama && still.rate === 0 && still.frames === 0,
+    `the ${diorama} in Low, drawn by the processor: still`,
+    still,
+  );
+  // Drawn again after those seconds of rest (the mouse over the hand): it goes on from where it was.
+  await sp.mouse.move(640, 690);
+  const woken = await sp.evaluate(async (from) => {
+    const w = window as unknown as DevWindow;
+    for (let i = 0; i < 200 && (w.__board3d?.renders() ?? 0) <= from; i++) await new Promise((r) => setTimeout(r, 100));
+    return { frames: (w.__board3d?.renders() ?? 0) - from, clock: w.__board3d?.clock() ?? 0 };
+  }, still.renders);
+  check(
+    woken.frames > 0 && woken.clock - still.clock <= 0.051 * woken.frames,
+    `the ${diorama} in Low: its clock stopped with the drawing`,
+    { ...woken, from: still.clock },
+  );
+  const lively = await sp.evaluate(async () => {
+    const w = window as unknown as DevWindow;
+    w.__mtgx.getState().setQuality3d("medium");
+    // Built again behind the loading screen; then frames of its own: nothing else moves on the board.
+    for (let i = 0; i < 900 && (w.__board3d?.quality() !== "medium" || document.querySelector(".board3d-loading")); i++)
+      await new Promise((r) => setTimeout(r, 100));
+    const before = w.__board3d?.renders() ?? 0;
+    const clock = w.__board3d?.clock() ?? 0;
+    for (let i = 0; i < 300 && (w.__board3d?.renders() ?? 0) < before + 3; i++) await new Promise((r) => setTimeout(r, 100));
+    return {
+      quality: w.__board3d?.quality(),
+      rate: w.__board3d?.ambient(),
+      frames: (w.__board3d?.renders() ?? 0) - before,
+      seconds: (w.__board3d?.clock() ?? 0) - clock,
+    };
+  });
+  await sp.screenshot({ path: `${OUT}/5b-${diorama}-medium.png`, timeout: 120_000 });
+  check(
+    lively.quality === "medium" && lively.rate === 30 && lively.frames >= 3,
+    `the ${diorama} in Medium: drawn between moves (30 pictures a second)`,
+    lively,
+  );
+  // (A picture counts for a quarter of a second at most, and two may come close together: `quality.test.ts` checks the
+  // clock to the thousandth.)
+  check(lively.seconds >= 0.2, `the ${diorama} in Medium: its time goes on with the pictures`, lively);
   await ctx.close();
 }
-
-// 3d'. The shrine (PLAN-X), chosen before the game: its diorama, animated between moves (30 frames a second in Medium,
-// fewer in SwiftShader), still in Low.
-for (const diorama of ["shrine", "neon"].filter((id) => existsSync(`data/arena/${id}/manifest.json`)))
-  for (const quality of ["medium", "low"]) {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    await ctx.addInitScript((id) => localStorage.setItem("planecircle.arena3d", id), diorama);
-    const sp = await ctx.newPage();
-    sp.on("pageerror", (e) => errors.push(e.message));
-    await sp.goto(`http://localhost:5173/?board3d=force&quality=${quality}`, { timeout: 120_000 });
-    await sp.evaluate(([deck, sb]) => (window as unknown as DevWindow).__mtgx.getState().startGame(deck, [deck], sb), [
-      DECK,
-      { p1: ME, p2: OPP },
-    ] as const);
-    await sp.getByRole("button", { name: "Garder" }).click({ timeout: 120_000 });
-    await sp.locator(".board3d-loading").waitFor({ state: "detached", timeout: 120_000 });
-    // Medium: it keeps drawing between moves at 30 frames a second (SwiftShader manages about one in two seconds: a
-    // new frame within four is enough); Low: once the board has settled, nothing. Settled: the AI has played (it may
-    // begin, and cast a spell) and the game waits for you, its animation is over (ten frames or so, of a second or two
-    // each in SwiftShader), the card images have come.
-    const shrine = await sp.evaluate(async () => {
-      const w = window as unknown as DevWindow;
-      await new Promise((r) => setTimeout(r, 3000));
-      for (let i = 0; i < 600 && !location.search.includes("medium"); i++) {
-        const view = w.__mtgx.getState().view;
-        if (view && view.pending?.player === view.viewer && !w.__board3d?.drawing()) break;
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      const before = w.__board3d?.renders() ?? 0;
-      await new Promise((r) => setTimeout(r, 4000));
-      return { diorama: w.__board3d?.diorama(), rate: w.__board3d?.ambient(), frames: (w.__board3d?.renders() ?? 0) - before };
-    });
-    await sp.screenshot({ path: `${OUT}/5b-${diorama}-${quality}.png`, timeout: 120_000 });
-    if (quality === "low")
-      check(shrine.diorama === diorama && shrine.rate === 0 && shrine.frames === 0, `the ${diorama} in Low: still`, shrine);
-    else
-      check(
-        shrine.diorama === diorama && shrine.rate === 30 && shrine.frames >= 1,
-        `the ${diorama} in Medium: animated between moves (30 frames a second)`,
-        shrine,
-      );
-    await ctx.close();
-  }
 
 // 3e. Four players (W8): the three opponents side by side on the far half, every proxy on its card.
 g = await open({ width: 1600, height: 900 }, true, { p1: ME, p2: OPP, p3: OPP, p4: OPP }, 3, true);
@@ -431,8 +451,9 @@ for (const [name, device, want3d] of [
   await ctx.close();
 }
 
-// 4. Without the flag: the DOM board, and no three.js.
-g = await open({ width: 1600, height: 900 }, false, { p1: ME, p2: OPP });
+// 4. Without the flag: the DOM board, and no three.js. (Without the arena: a change to High, below, builds it again and
+// draws it, half a minute in SwiftShader.)
+g = await open({ width: 1600, height: 900 }, false, { p1: ME, p2: OPP }, 1, true);
 check(
   (await g.page.locator(".board3d").count()) === 0 && (await g.page.locator(".board .battlefield.me").count()) === 1,
   "without the flag, the DOM board",

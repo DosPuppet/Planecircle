@@ -1,5 +1,7 @@
 # PLAN-W — optional 3D arena board (2026-10-21)
 
+> The tavern was rebuilt on 2026-12-22 (`PLAN-AB.md`): its props, the fireplace off the table and their lights are gone. The board itself (proxies, camera, cards, effects, quality) is as described below.
+
 ## Context
 
 The user asked for a modern 3D game screen, as on MTG Arena: a built 3D battlefield, lights and particles, on the devices able to draw it. PLAN-V had excluded any 3D library ("no three.js", `docs/history.md` § 17, `docs/ui.md`); the user lifts that choice for an **optional** mode. The DOM board stays, as the default and as the fallback.

@@ -480,3 +480,12 @@ After the shrine, the user asked for the same with the neon city. The scene was 
 - **Under the cards:** black glass in hexagons on a wet landing pad, both mirroring the towers.
 - **Cost:** on the AMD Radeon 780M, a frame in High takes 7.4 ms instead of 18 to 22, in Medium 4 to 5 instead of 12.5; on the RTX 4080, 1.5 ms in High instead of 4 to 4.5; two to three times less script everywhere. The arena's download goes from 8.2 to 4.7 MB.
 - **Shared code:** what both dioramas use moved to `board3d/common/`; the shrine and the tavern look the same. The city's tests measure the clearance of everything that flies against every triangle of the city: they found cars entering buildings and the dragon crossing a sign.
+
+## 25. PLAN-AB: the tavern rebuilt (2026-12-22)
+
+After the shrine and the neon city, the user asked for the tavern, the arena every player starts with. Seven props around a brown table, and a fireplace that was never on screen, gave way to a hall built in code. Plan and figures: `docs/plans/PLAN-AB.md`; conventions: `docs/ui.md` ("The tavern").
+
+- **Hall:** the battlefields lie on tooled leather, on a table as large as a stage; around it, as in a doll's house, a great hearth, a bar, 39 people who drink, sing and watch the game, a dragon asleep on its rug, a pixie on her rounds. It is dressed for the season and takes the game: a good blow is cheered, the fire leaps, a spell bursts in its own colors.
+- **Light:** the fire is a volume of flame; the shadows of every flame on the table and on the floor are baked when the hall is built, and still dance, because the hearth's light comes from three places that breathe in turn; the moon comes through leaded windows, off screen; smoke takes all of it.
+- **Cost:** on the AMD Radeon 780M, a frame in High takes 8.1 ms instead of 19, in Medium about 5 instead of 11.6; on the RTX 4080, about 2 ms instead of 6.5. The arena's download goes from 10.6 to 7.9 MB. Between moves it now draws 60 pictures a second in High (20 before), 30 in Medium, 20 in Low (none before): the three arenas live in every quality, the user's wish.
+- **Shared code:** the three arenas are dioramas, and the props' code is gone from the scene; the image chain holds its light in half the memory, which makes the three arenas cheaper; a diorama can take notice of the game (`react`).

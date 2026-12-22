@@ -1,9 +1,9 @@
 {
-  "about": "Arenas of the 3D board (PLAN-W, PLAN-X): CC0 assets from Poly Haven (polyhaven.com, CC0-1.0), downloaded and optimized by tools/arena-assets.ts into data/arena/<arena>/ (outside Git). md5: the main file's, pinned by --pin; a different file upstream stops the build. An arena is a tavern table dressed with props (`props`: one scale for all, `metersToWorld`; an anchor on the rim, a preferred offset pushed outward until clear of the battlefields, a turn; `light`: a flame at the top), or a diorama built in code (`diorama`) that uses these materials and models.",
+  "about": "Arenas of the 3D board (PLAN-W, PLAN-X): CC0 assets from Poly Haven (polyhaven.com, CC0-1.0), downloaded and optimized by tools/arena-assets.ts into data/arena/<arena>/ (outside Git). md5: the main file's, pinned by --pin; a different file upstream stops the build. An arena is a diorama built in code (`diorama`: packages/client/src/board3d/<arena>/) that uses these materials and models; `tile`: how many of its units a map covers.",
   "budgetBytes": 104857600,
   "arenas": {
     "tavern": {
-      "metersToWorld": 12,
+      "diorama": "tavern",
       "hdri": {
         "id": "warm_restaurant_night",
         "res": "1k",
@@ -11,119 +11,39 @@
       },
       "materials": [
         {
-          "slot": "tabletop",
-          "id": "wood_table_worn",
+          "slot": "table",
+          "id": "wood_table_large",
           "res": "2k",
-          "tile": 14,
+          "tile": 10,
           "maps": ["diff", "nor_gl", "arm"],
-          "md5": "44d2440f1581401e0ea65133c0e11d79"
+          "md5": "4575d5968324bc9d847704e102409854"
         },
         {
-          "slot": "rim",
-          "id": "dark_wood",
+          "slot": "floor",
+          "id": "monastery_stone_floor",
           "res": "1k",
-          "tile": 4,
+          "tile": 5,
           "maps": ["diff", "nor_gl", "arm"],
-          "md5": "47fa883f1bb33acc5711245f64b75975"
+          "md5": "8e748f767d8e478438ef748833365754"
         },
         {
-          "slot": "mat",
-          "id": "fabric_leather_02",
+          "slot": "stone",
+          "id": "rustic_stone_wall",
           "res": "1k",
-          "tile": 3,
+          "tile": 2.6,
+          "maps": ["diff", "nor_gl", "arm"],
+          "md5": "014971b9fd0cfe7b10dc9ce16a662c05"
+        },
+        {
+          "slot": "leather",
+          "id": "brown_leather",
+          "res": "1k",
+          "tile": 2,
           "maps": ["nor_gl", "arm"],
-          "md5": "1600b3fed674702eaa350cd627278a0f"
+          "md5": "b63ae0121a415c23d74eed0b07fc6065"
         }
       ],
-      "models": [
-        {
-          "id": "wooden_candlestick",
-          "res": "1k",
-          "simplify": 0.25,
-          "md5": "26894e96c7c914a995c3a5151c875a4e"
-        },
-        {
-          "id": "vintage_oil_lamp",
-          "res": "1k",
-          "md5": "95aefcb2ccfad1f5e10dd69522ec09ed"
-        },
-        {
-          "id": "wooden_lantern_01",
-          "res": "1k",
-          "md5": "e31edca6461023e076183cb74721b0b9"
-        },
-        {
-          "id": "brass_goblets",
-          "res": "1k",
-          "md5": "9e76131d099b3dcdadb82c1d2d8bd536"
-        },
-        {
-          "id": "book_encyclopedia_set_01",
-          "res": "1k",
-          "simplify": 0.3,
-          "md5": "d0a77d421a6ea2c9d82bcaaa64e8479b"
-        },
-        {
-          "id": "wine_bottles_01",
-          "res": "1k",
-          "simplify": 0.4,
-          "md5": "56ed090c274714cccafefe08f5b9c1a8"
-        },
-        {
-          "id": "brass_candleholders",
-          "res": "1k",
-          "simplify": 0.35,
-          "md5": "c813a8f9856bcab38f87da3ca8aef74d"
-        }
-      ],
-      "props": [
-        {
-          "model": "brass_candleholders",
-          "anchor": "far-left",
-          "at": [-3.5, -1.5],
-          "turn": 25,
-          "light": true
-        },
-        {
-          "model": "wooden_candlestick",
-          "anchor": "left",
-          "at": [-1.2, -1],
-          "turn": 0,
-          "light": true
-        },
-        {
-          "model": "book_encyclopedia_set_01",
-          "anchor": "far-left",
-          "at": [-1.5, 1.6],
-          "turn": -70
-        },
-        {
-          "model": "vintage_oil_lamp",
-          "anchor": "far-right",
-          "at": [2, -1.6],
-          "turn": 0,
-          "light": true
-        },
-        {
-          "model": "brass_goblets",
-          "anchor": "far-right",
-          "at": [1.4, 1.2],
-          "turn": 15
-        },
-        {
-          "model": "wine_bottles_01",
-          "anchor": "far-right",
-          "at": [4.2, 0.2],
-          "turn": 70
-        },
-        {
-          "model": "wooden_lantern_01",
-          "anchor": "right",
-          "at": [1.6, -0.5],
-          "turn": 20,
-          "light": true
-        }
-      ]
+      "models": []
     },
     "shrine": {
       "diorama": "shrine",

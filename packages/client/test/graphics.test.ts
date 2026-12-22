@@ -1,6 +1,6 @@
 /** 3D board (PLAN-W): the probe refuses a browser without WebGL2 or with a software renderer only. */
 import { describe, expect, it } from "vitest";
-import { canTry3d, detect3d, isSoftwareRenderer } from "../src/graphics";
+import { canTry3d, detect3d, drawnInSoftware, isSoftwareRenderer } from "../src/graphics";
 
 const UNMASKED = 0x9246;
 const RENDERER = 0x1f01;
@@ -41,6 +41,13 @@ describe("3D board probe", () => {
       "WebKit WebGL",
     ])
       expect(isSoftwareRenderer(r), r).toBe(false);
+  });
+
+  it("knows when the processor draws: refused for it, or accepted all the same (tests)", () => {
+    expect(drawnInSoftware({ ok: true, renderer: "Apple M2" })).toBe(false);
+    expect(drawnInSoftware({ ok: true, renderer: "SwiftShader Device (Subzero)" })).toBe(true);
+    expect(drawnInSoftware({ ok: false, reason: "software" })).toBe(true);
+    expect(drawnInSoftware({ ok: false, reason: "webgl2" })).toBe(false);
   });
 
   it("accepts a GPU, and releases its context", () => {

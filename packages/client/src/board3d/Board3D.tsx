@@ -103,7 +103,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   readyRef.current = ready;
   // A diorama built again (a new size, a new quality) holds the page's script for a moment (its meshes, its shaders
   // compiled at the next frame): the loading screen first, painted before the work starts, the changes of a resize
-  // gathered (150 ms), then gone once the scene has drawn again. The tavern and the first load do the work at once.
+  // gathered (150 ms), then gone once the scene has drawn again. The plain table and the first load do the work at once.
   const [rebuild, setRebuild] = useState<"off" | "on" | "leaving">("off");
   const works = useRef(new Map<string, () => void>());
   const rebuildRun = useRef(0);
@@ -393,6 +393,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       arenaShown: () => sceneRef.current?.arenaShown ?? false,
       diorama: () => sceneRef.current?.dioramaShown ?? null,
       ambient: () => sceneRef.current?.ambientRate ?? 0,
+      clock: () => sceneRef.current?.clock ?? 0,
       quality: () => sceneRef.current?.quality,
       particles: () => sceneRef.current?.particlesAlive ?? 0,
       renders: () => sceneRef.current?.renders ?? 0,

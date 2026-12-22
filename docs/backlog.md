@@ -90,14 +90,14 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 
 - 3D board: the opponents' hands (backs in their bars) and the stack panel stay DOM; a 3D stack, cards flying to it.
 - 3D board on a phone in portrait (the DOM board plays there), curved seating for 3 and 4 players, WebGPU.
-- Tuning on real GPUs (lights, fire, bloom, runes): only judged by the user on a laptop RTX 4080 and in SwiftShader screenshots; Safari and Firefox not tried.
-- The fire wavers between moves (an exception to "no endless animation", at most 20 frames a second): to reconsider if a battery measure shows its cost.
+- Safari and Firefox not tried.
+- The three arenas move between moves (60 frames a second in High, 30 in Medium, 20 in Low, the user's wish): to reconsider if a battery measure shows its cost.
 - Interface tests on a machine without `data/art/`: ui, tutorial and commander smokes fail on the 404 of `/art/manifest.json` (the server could answer an empty manifest, as `/arena/` does); `server/test/ai-seats.test.ts` (a room closing after a concession, 3 players) fails now and then under the load of `verify`.
 
 ## PLAN-X: not done (2026-10-21)
 
 - The shrine seen whole: the play camera shows only its corners and edges (the moon and the bay beyond the far edge are off screen, seen only in the water's reflection); an opening flyover at a game's start, the HUD hidden for a few seconds, would show it.
-- Medium's 30 frames a second come from a timer, which the governor does not judge: a device too slow for Medium stays there (the player can choose Low).
+- Medium's 30 frames a second and Low's 20 come from a timer, which the governor does not judge: a device too slow for Medium stays there until its moves are judged slow (the player can choose Low), one too slow for Low is kept busy.
 - Seasons of the northern hemisphere only; no ambient sounds (water lapping, cicadas, wind chimes).
 
 ## PLAN-Y: not done (2026-10-22)
@@ -117,6 +117,13 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 - The shade where things meet is for High only, as in the shrine.
 - Measured on the AMD chip in a headless Chrome on Windows: to confirm in the user's own browser. No real phone or tablet tried (an emulated 844×390 only).
 - What stands beyond the far edge is mostly seen in the wet deck; the opening flyover of "PLAN-X: not done" would show it.
+
+## PLAN-AB: not done (2026-12-22)
+
+- Shadows in the tavern: those of the flames lie on the table and on the floor, where they are baked. On the people and the furniture the hearth's light is cut by the table only, not by one another. The people cast no shadow in the moonlight, and the shadow of an arm that rises stays that of its rest. The two lights that move (the pixie, the young mage's spell) cast none.
+- Measured on the AMD chip in a headless Chrome on Windows: to confirm in the user's own browser. No real phone or tablet tried (an emulated 844×390 only).
+- No ambient sound (the fire's crackle, the murmur of the hall, the bard's lute).
+- The windows, the roof and most of the chimney are off screen: the opening flyover of "PLAN-X: not done" would show them, once built.
 
 ## AI
 

@@ -231,9 +231,8 @@ const changed = await changedFiles();
 const uiTouched = changed.some((f) => /packages\/client\/|engine\/src\/view\.ts|server\/src\/protocol\.ts/.test(f));
 if (!ci && !flag("no-ui") && (full || flag("ui") || uiTouched)) {
   if (await viteUp()) {
-    // Two queues in parallel, of similar durations (about 100 s each): ui-smoke, mobile-smoke and tutorial-smoke on
-    // one side, the others on the other.
-    // No more: under a heavier load, the games played in the browser run out of time.
+    // Two queues in parallel: the 3D board's test, by far the longest (every arena, drawn by the processor), on one side,
+    // all the others on the other. It takes the processor the others leave (`nice`), or they run out of time.
     const chain = async (steps: Step[]) => {
       let chainOk = true;
       for (const step of steps) chainOk = (await group([step])) && chainOk;
@@ -247,15 +246,13 @@ if (!ci && !flag("no-ui") && (full || flag("ui") || uiTouched)) {
         // The first lesson on the 3D board (PLAN-W): the guide finds its cards through the proxies.
         { name: "tutorial-3d", cmd: "npx tsx tools/tutorial-smoke.ts --3d --only 1", show: /^ok: lesson 1 .*$/ },
         { name: "commander-smoke", cmd: "npx tsx tools/commander-smoke.ts", show: /^ok: no page error$/ },
-      ]),
-      chain([
         { name: "deck-smoke", cmd: "npx tsx tools/deck-smoke.ts", show: /^ok: game started.*$/ },
         { name: "battlefield-smoke", cmd: "npx tsx tools/battlefield-smoke.ts", show: /^ok: no page error$/ },
-        { name: "board3d-smoke", cmd: "npx tsx tools/board3d-smoke.ts", show: /^ok: no page error$/ },
         { name: "proxy-smoke", cmd: "npx tsx tools/proxy-smoke.ts", show: /^ok: no page error$/ },
         { name: "replay-smoke", cmd: "npx tsx tools/replay-smoke.ts", show: /^ok: replay .*$/ },
         { name: "bo3-smoke", cmd: "npx tsx tools/bo3-smoke.ts", show: /^ok: BO3 .*$/ },
       ]),
+      chain([{ name: "board3d-smoke", cmd: "nice -n 15 npx tsx tools/board3d-smoke.ts", show: /^ok: no page error$/ }]),
     ]);
     ok = results.every(Boolean) && ok;
     // Display in both languages (PLAN-I): two games in the browser, alone (in a queue, it slowed the others into timeouts).

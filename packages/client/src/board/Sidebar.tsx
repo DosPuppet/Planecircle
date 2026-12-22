@@ -357,14 +357,17 @@ const QUALITY_LABEL = {
   low: msg("ctx:quality|low"),
 };
 
-/** The 3D board's arena (PLAN-X, PLAN-Y): the tavern, the shrine or the neon city; in the drawer and on the home screen. */
+/** The 3D board's arena: the tavern, the shrine or the neon city; in the drawer and on the home screen. */
 export function Arena3dChoice() {
   const arena = useGame((s) => s.arena3d);
   const setArena = useGame((s) => s.setArena3d);
   const t = useT();
   const loc = useLocalize();
   const labels = {
-    tavern: [msg("ctx:arena|Tavern"), msg("A wooden table by a fireplace, candles and lanterns")],
+    tavern: [
+      msg("ctx:arena|Tavern"),
+      msg("The great table of a tavern at night: hearth, candles, regulars, a dragon asleep (animated)"),
+    ],
     shrine: [msg("ctx:arena|Shrine"), msg("A shrine over a bay at night: torii, pagoda, lanterns, koi, yokai (animated)")],
     neon: [
       msg("ctx:arena|Neon city"),
@@ -400,9 +403,9 @@ function Quality3dControl() {
   const loc = useLocalize();
   const choices = [
     ["auto", msg("ctx:quality|Auto"), msg("Starts high and steps down by itself when the frames are slow")],
-    ["high", msg("ctx:quality|High"), msg("Shadows of every light, bloom, sharp image (a recent graphics card)")],
-    ["medium", msg("ctx:quality|Medium"), msg("Shadows of the fireplace, bloom")],
-    ["low", msg("ctx:quality|Low"), msg("No shadows nor bloom, the fire steady: for a modest device")],
+    ["high", msg("ctx:quality|High"), msg("Sharp shadows, mist, bloom, 60 frames a second (a recent graphics card)")],
+    ["medium", msg("ctx:quality|Medium"), msg("Shadows, mist, bloom, 30 frames a second")],
+    ["low", msg("ctx:quality|Low"), msg("No mist nor bloom, 20 frames a second: for a modest device")],
   ] as const;
   return (
     <div className="seg">

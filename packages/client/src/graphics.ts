@@ -14,6 +14,11 @@ export function isSoftwareRenderer(renderer: string): boolean {
   return /swiftshader|llvmpipe|softpipe|lavapipe|microsoft basic render/i.test(renderer);
 }
 
+/** Is the 3D board drawn by the processor here (no graphics card, or one that the browser refuses to use)? */
+export function drawnInSoftware(s: Support3d): boolean {
+  return s.ok ? isSoftwareRenderer(s.renderer) : s.reason === "software";
+}
+
 /** Dev mode: `?board3d=force` draws the 3D board even on a software renderer. */
 export function forced3d(): boolean {
   return !!import.meta.env?.DEV && new URLSearchParams(globalThis.location?.search).get("board3d") === "force";

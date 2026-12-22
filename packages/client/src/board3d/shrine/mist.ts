@@ -1,5 +1,5 @@
 /**
- * The mist and the glows of the lowest quality (PLAN-X X1, PLAN-Z), which has no post-processing (`haze.ts`): two still
+ * The mist and the glows of the lowest quality (PLAN-X X1, PLAN-Z), which has no post-processing (`haze.ts`): two slow
  * sheets of moonlit fog over the bay, never over the stage, and a halo around each lamp. A few draw calls.
  */
 import {

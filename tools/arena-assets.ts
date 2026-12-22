@@ -54,14 +54,12 @@ interface Model {
   simplify?: number;
   md5: string;
 }
-/** One arena: a tavern table dressed with props, or a diorama built in code that uses these materials and models. */
+/** One arena: a diorama built in code (packages/client/src/board3d/<arena>/) that uses these materials and models. */
 interface Arena {
   diorama?: string;
-  metersToWorld?: number;
   hdri: { id: string; res: string; md5: string };
   materials: Material[];
   models: Model[];
-  props?: unknown[];
 }
 interface Manifest {
   budgetBytes: number;
@@ -161,8 +159,6 @@ async function build(id: string, arena: Arena) {
     version: 1,
     source: fingerprint(arena),
     diorama: arena.diorama,
-    metersToWorld: arena.metersToWorld,
-    props: arena.props,
   };
 
   // HDRI: as it is (prefiltered by the client).

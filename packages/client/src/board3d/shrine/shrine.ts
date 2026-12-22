@@ -8,7 +8,7 @@
  * ground), the noise (`noise.ts`: textures, never a hash in a shader), all read by one patch of the standard materials
  * (`surface.ts`). Where things stand is the plan (`plan.ts`), in units of its own: `group` scales them to the table.
  * What is painted is gathered in one mesh (`kit.ts`, `Joinery`). High and Medium draw their mist, their shade and their
- * glow after the scene (`haze.ts`); Low has none of it and stands still.
+ * glow after the scene (`haze.ts`); Low has two sheets of mist and halos of its own (`mist.ts`).
  */
 import { Color, type DirectionalLight, Group, type Light, Matrix4, Mesh, type Object3D, Vector3, Vector4 } from "three";
 import { Joinery } from "../common/kit";
@@ -53,7 +53,7 @@ const DETAIL: Record<
 > = {
   high: { land: 9, floating: 14, mirror: 0.5, plants: 1, falling: 620, embers: 60, life: 1 },
   medium: { land: 6, floating: 10, mirror: 0, plants: 0.8, falling: 320, embers: 36, life: 0.7 },
-  low: { land: 4, floating: 6, mirror: 0, plants: 0.5, falling: 0, embers: 0, life: 0.45 },
+  low: { land: 4, floating: 6, mirror: 0, plants: 0.5, falling: 150, embers: 14, life: 0.45 },
 };
 
 const up = new Vector3(0, 1, 0);
@@ -313,7 +313,6 @@ export function createShrine(ctx: DioramaContext): Diorama {
     group,
     fireLit: true,
     ownMats: true,
-    fps: (q: Quality) => (q === "high" ? 60 : q === "medium" ? 30 : 0),
     layout(at: Places) {
       places = at;
       build();

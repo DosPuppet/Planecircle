@@ -1,6 +1,6 @@
 /**
  * Loading of the arena (PLAN-W W5): the manifest built by `tools/arena-assets.ts`, the HDRI (prefiltered for the
- * reflections), the table's materials (KTX2) and the props (GLB, meshopt-compressed, KTX2 textures). Nothing is built
+ * reflections), its materials (KTX2) and its models (GLB, meshopt-compressed, KTX2 textures). Nothing is built
  * (manifest version 0): null, and the 3D board keeps its plain table; something fails, or no file finishes for
  * `STALL_MS` (a decoder that fails in its worker never answers): it throws, and the board keeps its plain table too.
  */
@@ -25,7 +25,7 @@ const ROOT = `${import.meta.env.BASE_URL}arena/`;
 /** The arena is given up when no file has finished (downloaded and decoded) for this long. */
 export const STALL_MS = 20_000;
 
-/** The maps of one of the table's materials, tiled every `tile` world units. */
+/** The maps of one of an arena's materials, tiled every `tile` units of its diorama. */
 export interface ArenaMaterial {
   tile: number;
   map?: Texture;
@@ -77,7 +77,7 @@ export async function loadArena(
   const ktx2 = new KTX2Loader().setTranscoderPath(`${ROOT}basis/`).detectSupport(renderer);
   const gltf = new GLTFLoader().setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   const pmrem = new PMREMGenerator(renderer);
-  const owned: { dispose(): void }[] = [ktx2, pmrem];
+  const owned: { dispose(): void }[] = [];
   // What arrives after the arena was given up is freed at once.
   const own = (o: { dispose(): void }) => (gaveUp ? o.dispose() : owned.push(o));
   const load = async (): Promise<Arena> => {
@@ -137,5 +137,8 @@ export async function loadArena(
     throw e;
   } finally {
     window.clearTimeout(timer);
+    // The decoder's workers and the reflections' filter: needed only while it loads.
+    ktx2.dispose();
+    pmrem.dispose();
   }
 }

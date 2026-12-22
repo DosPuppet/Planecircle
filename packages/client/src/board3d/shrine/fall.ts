@@ -2,8 +2,7 @@
  * What falls on the shrine (PLAN-X X3, PLAN-Z): cherry petals in spring, maple leaves in autumn, snow in winter,
  * drifting with the wind, swaying and turning, gone at the deck or the water and falling again from above. Each one's
  * place is a function of the time, worked out in its shader with the light it gets on the way: the moon's, and the
- * lanterns' as it passes them. Few over the battlefields: the cards stay readable. One draw call; none in Low (a still
- * diorama).
+ * lanterns' as it passes them. Few over the battlefields: the cards stay readable. One draw call.
  */
 import {
   CanvasTexture,

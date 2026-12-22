@@ -31,9 +31,11 @@ const BUDGET: Record<string, number> = {
   three: 780 * KB,
   Board3D: 120 * KB,
   // The dioramas, each loaded with its own arena: 102 KB the shrine, 120 KB the neon city after its rebuild (PLAN-AA,
-  // 2026-12-22). What they share (the image chain, the lamps, the noise) is one more lazy chunk, 21 KB.
+  // 2026-12-22), 113 KB the tavern (PLAN-AB, the same day). What they share (the image chain, the lamps, the noise) is
+  // one more lazy chunk, 21 KB.
   shrine: 120 * KB,
   neon: 140 * KB,
+  tavern: 130 * KB,
   // Synthesized sound cues (audio/synth.ts), loaded on demand.
   synth: 12 * KB,
   // QR code reader (jsQR, 127 KB), loaded only by the camera scanner without a native detector (Safari).
@@ -74,7 +76,7 @@ for (const [ext, budget] of [
 }
 // Lazy chunks: neither loaded by the page (script, modulepreload) nor reached by a static import from it, otherwise they
 // would weigh on every first load (three.js for the 3D board, PLAN-W, is about 700 KB).
-const LAZY = ["backdrop", "synth", "qrscan", "printings", "three", "Board3D", "shrine", "neon"];
+const LAZY = ["backdrop", "synth", "qrscan", "printings", "three", "Board3D", "tavern", "shrine", "neon"];
 const html = readFileSync(new URL("../index.html", dir), "utf8");
 const eager = new Set<string>();
 const queue = [...html.matchAll(/(?:src|href)="\/assets\/([\w.-]+\.js)"/g)].map((m) => m[1] as string);

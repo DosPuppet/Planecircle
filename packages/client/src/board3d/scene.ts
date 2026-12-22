@@ -9,7 +9,6 @@ import {
   ACESFilmicToneMapping,
   AdditiveBlending,
   AmbientLight,
-  Box3,
   BoxGeometry,
   CanvasTexture,
   Color,
@@ -31,14 +30,14 @@ import {
   Shape,
   ShapeGeometry,
   SRGBColorSpace,
-  type Texture,
   Vector3,
   WebGLRenderer,
 } from "three";
 import { CARD_RATIO } from "../board/layout";
+import { drawnInSoftware, probe3d } from "../graphics";
 import type { Lang } from "../translate";
-import { type Bounds, clearOfRim, outward, propPose, tavernScale } from "./arena";
-import type { Arena, ArenaMaterial } from "./assets";
+import type { Bounds } from "./arena";
+import type { Arena } from "./assets";
 import type { Framing } from "./camera";
 import { DIORAMAS, type Diorama, type Places, seasonNow } from "./diorama";
 import type { Fx3d } from "./fxmap";
@@ -47,7 +46,7 @@ import { Springs } from "./motion";
 import { FX_COLORS, Particles } from "./particles";
 import { type BoardPost, Post } from "./post";
 import type { CardPose } from "./project";
-import { Governor, PRESETS, type Quality } from "./quality";
+import { ArenaClock, Governor, nextPicture, PRESETS, type Quality, restRate } from "./quality";
 import { Runes } from "./runes";
 import { type Rect, type Table, toWorld } from "./seats";
 import { CardTextures, textureKey } from "./textures";
@@ -99,9 +98,6 @@ function shadeTexture(): CanvasTexture {
 const RIM = 0.045;
 /** A glow rim shines above the bloom's threshold (its color times this). */
 const RIM_GLOW = 0.9;
-
-/** Flames that cast shadows at the highest quality. */
-const FLAME_SHADOWS = 3;
 
 /** Render order of the hand: after everything on the table. */
 const HAND_ORDER = 1_000_000;
@@ -206,12 +202,11 @@ export class TableScene {
   private ambient = new AmbientLight("#ffffff", 0.18);
   private pool = new PointLight("#ffffff", 1, 0, 2);
   private tableGroup = new Group();
-  /** The arena (W5): its props, their flames, the rim they stand around. */
-  private arena: Arena | null = null;
-  /** A diorama built in code (PLAN-X), in place of the tavern's props. */
+  /** The arena's diorama (PLAN-X), built in code around the table; none: the plain table. */
   private diorama: Diorama | null = null;
-  private propGroup = new Group();
-  private rim: Bounds | null = null;
+  private dioramaName: string | null = null;
+  private arenaClock = new ArenaClock();
+  private software = drawnInSoftware(probe3d());
   private places: Places | null = null;
   private cardGroup = new Group();
   private cards = new Map<string, { group: Group; face: Mesh; body: Mesh; rim: Mesh | null; shade: Mesh; key: string }>();
@@ -237,13 +232,8 @@ export class TableScene {
   private continued = false;
   private glowColors: Record<string, string> = {};
   private rimMaterials = new Map<string, MeshBasicMaterial>();
-  private flames: PointLight[] = [];
-  /**
-   * The fire of a big fireplace, off the table on the left (with the arena): a warm, low light that casts the long
-   * shadows of the props and wavers. Between two moves the board draws only for it, at most 20 frames a second.
-   */
+  /** A fire for a diorama that has one casting shadows (the shrine's kagaribi): out until it lights it. */
   private fire = new PointLight("#ff8a3c", 0, 0, 2);
-  private fireBase = 0;
   private ambientTimer = 0;
   /** Frames drawn (dev checks). */
   renders = 0;
@@ -289,21 +279,13 @@ export class TableScene {
     ground.rotateX(-Math.PI / 2);
     ground.position.y = -0.02;
     this.ground.userData.size = 80;
-    this.scene.add(
-      ground,
-      this.tableGroup,
-      this.propGroup,
-      this.cardGroup,
-      this.particles.mesh,
-      this.runes.group,
-      this.sweepLight,
-    );
+    this.scene.add(ground, this.tableGroup, this.cardGroup, this.particles.mesh, this.runes.group, this.sweepLight);
     this.handScene.add(this.handGroup);
     // Light: a key light from the viewer's left, a soft fill from the sky, a pool of the texture's light over the middle.
     this.key.position.set(-6, 14, 9);
     this.key.shadow.bias = -0.0004;
     this.key.shadow.normalBias = 0.02;
-    // A point light: its shadows fall all around it (six directions), on the props in the corners as on the cards.
+    // A point light: its shadows fall all around it (six directions).
     this.fire.shadow.bias = -0.002;
     this.fire.shadow.normalBias = 0.03;
     this.fire.shadow.camera.near = 0.5;
@@ -337,9 +319,9 @@ export class TableScene {
     return this.frame !== 0;
   }
 
-  /** The arena is drawn (dev checks): the tavern's props, or a diorama. */
+  /** The arena is drawn (dev checks), not the plain table. */
   get arenaShown(): boolean {
-    return !!this.arena && (!!this.diorama || this.propGroup.children.length > 0);
+    return this.diorama !== null;
   }
 
   /** Frames a second the board keeps drawing between moves (dev checks). */
@@ -347,9 +329,14 @@ export class TableScene {
     return this.ambientFps();
   }
 
+  /** The arena's clock, in seconds (dev checks). */
+  get clock(): number {
+    return this.arenaClock.time;
+  }
+
   /** The diorama drawn, by name (dev checks). */
   get dioramaShown(): string | null {
-    return this.diorama ? (this.arena?.manifest.diorama ?? null) : null;
+    return this.dioramaName;
   }
 
   /** Card images asked for and settled (arrived or failed): the loading screen waits for them. */
@@ -390,11 +377,11 @@ export class TableScene {
         for (const m of ([] as Material[]).concat((o as Mesh).material ?? [])) m.needsUpdate = true;
       });
     }
-    // The fire casts the shadows when it burns (the tavern's fireplace, a diorama's fire), else the key light; with a
-    // diorama's fire, the moon casts them too at the highest quality.
-    const fireLit = this.fireBase > 0 || !!this.diorama?.fireLit;
+    // A diorama's fire casts the shadows when it burns, else the key light; with a fire, the key light casts them too at
+    // the highest quality.
+    const fireLit = !!this.diorama?.fireLit;
     this.fire.castShadow = shadows && fireLit;
-    this.key.castShadow = shadows && (!fireLit || (!!this.diorama && q === "high"));
+    this.key.castShadow = shadows && (!fireLit || q === "high");
     // A point light's shadows are six maps: half the size of the preset's.
     for (const [light, size] of [
       [this.fire, p.shadows / 2],
@@ -406,32 +393,12 @@ export class TableScene {
         light.shadow.map = null;
       }
     this.onQuality(q);
-    this.flameShadows();
     this.diorama?.setQuality(q);
     this.post?.dispose();
     this.post = p.bloom ? (this.diorama?.post?.(p.samples) ?? new Post(this.renderer, this.scene, this.camera, p.samples)) : null;
     this.post?.setSize(this.viewport.w, this.viewport.h, this.renderer.getPixelRatio());
     this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
-  }
-
-  /**
-   * At the highest quality, the largest flames cast shadows too (each in six directions: the three tallest only, on
-   * small maps): every object on the table then has the shadows of the lights around it.
-   */
-  private flameShadows() {
-    const on = this.renderer.shadowMap.enabled && this.governor.level === "high";
-    const tallest = [...this.flames].sort((a, b) => b.position.y - a.position.y).slice(0, FLAME_SHADOWS);
-    for (const f of this.flames) {
-      f.castShadow = on && tallest.includes(f);
-      if (!f.castShadow) continue;
-      f.shadow.mapSize.set(512, 512);
-      f.shadow.bias = -0.003;
-      f.shadow.normalBias = 0.02;
-      f.shadow.camera.near = 0.1;
-      f.shadow.camera.far = 40;
-    }
-    this.renderer.shadowMap.needsUpdate = true;
   }
 
   /** Colors of the glows (CSS variables of the board: --playable, --target…), for the rims of the cards. */
@@ -479,8 +446,8 @@ export class TableScene {
     // Particles go by the real time (a slow device must not make them last longer), within reason.
     const effects = this.runEffects(now, Math.min(0.25, ms / 1000));
     this.syncHand();
-    this.flicker(now);
-    this.diorama?.update(dt, now / 1000);
+    const step = this.arenaClock.tick(now, this.ambientFps() > 0, dt);
+    this.diorama?.update(step, this.arenaClock.time);
     this.renders++;
     if (this.post) this.post.render();
     else this.renderer.render(this.scene, this.camera);
@@ -489,30 +456,25 @@ export class TableScene {
       this.renderer.render(this.handScene, this.camera);
       this.renderer.autoClear = true;
     }
-    // Animation frames follow each other (the governor judges them, and a diorama at the full rate); between them,
-    // the fire or a diorama held to a lower rate, by a timer.
+    // Animation frames follow each other (the governor judges them, and a diorama at the full rate); between them, a
+    // diorama held to a lower rate, by a timer.
     const ambient = this.ambientFps();
     this.continued = moving || effects || now < this.liveUntil || ambient >= 50;
     if (this.continued) this.frame = requestAnimationFrame(this.tick);
     else if (ambient > 0 && !this.ambientTimer)
-      this.ambientTimer = window.setTimeout(() => {
-        this.ambientTimer = 0;
-        this.requestRender();
-      }, 1000 / ambient);
+      this.ambientTimer = window.setTimeout(
+        () => {
+          this.ambientTimer = 0;
+          this.requestRender();
+        },
+        nextPicture(ambient, performance.now() - now),
+      );
   };
 
-  /** Frames a second the board keeps drawing between moves: a diorama's rate, the fire's 20, or none. */
+  /** Pictures a second between two moves: the arena's life, none on the plain table. */
   private ambientFps(): number {
-    if (this.speed !== 1) return 0;
-    return Math.max(this.diorama?.fps(this.governor.level) ?? 0, this.wavering ? 20 : 0);
-  }
-
-  /**
-   * The fire wavers: with the arena, above the lowest quality, at the normal pace (not with reduced motion, nor in the
-   * fast test mode: the interface tests draw in software, where every frame is slow).
-   */
-  private get wavering(): boolean {
-    return this.fireBase > 0 && this.governor.level !== "low" && this.speed === 1;
+    const { speed, software } = this;
+    return this.diorama ? restRate(this.governor.level, { speed, software }) : 0;
   }
 
   /**
@@ -537,7 +499,12 @@ export class TableScene {
     this.fxQueue = this.fxQueue.filter((q) => q.at > now);
     // A card that has just come (a permanent entering, a token) is on the table a frame or two after its update: its
     // effect waits for it a little.
-    for (const q of due) if (!this.emit(q.fx, q.where) && now - q.at < 600) this.fxQueue.push(q);
+    // (An arena that stays still takes no notice: nothing would be drawn once the effect is over, and arms stay up.)
+    const notice = this.ambientFps() > 0;
+    for (const q of due)
+      if (this.emit(q.fx, q.where)) {
+        if (notice) this.diorama?.react?.(q.fx);
+      } else if (now - q.at < 600) this.fxQueue.push(q);
     let sweeping = false;
     if (this.sweep) {
       const t = (now - this.sweep.start) / (1100 / this.speed);
@@ -684,22 +651,6 @@ export class TableScene {
     }
   }
 
-  /** The flames waver, and the fireplace's fire (its strength and a little its color; never its place: its shadows stay). */
-  private flicker(now: number) {
-    const t = now / 1000;
-    if (this.fireBase > 0) {
-      const n =
-        0.4 * Math.sin(t * 2.3) + 0.3 * Math.sin(t * 5.7 + 1.3) + 0.2 * Math.sin(t * 11.3 + 0.4) + 0.1 * Math.sin(t * 17.9);
-      const still = !this.wavering;
-      this.fire.intensity = this.fireBase * (still ? 1 : 0.82 + 0.18 * n);
-      this.fire.color.setRGB(1, still ? 0.54 : 0.5 + 0.08 * n, still ? 0.24 : 0.2 + 0.06 * n);
-    }
-    this.flames.forEach((f, i) => {
-      const n = 0.5 * Math.sin(t * 13.1 + i * 1.7) + 0.3 * Math.sin(t * 7.3 + i * 4.1) + 0.2 * Math.sin(t * 23.7 + i);
-      f.intensity = (f.userData.base as number) * (0.88 + 0.12 * n);
-    });
-  }
-
   private place(card: { group: Group; shade: Mesh }, p: CardPose) {
     card.group.position.set(p.x, p.y, p.z);
     card.group.rotation.y = (-p.rot * Math.PI) / 180;
@@ -722,10 +673,9 @@ export class TableScene {
       return;
     }
     this.scene.background = new Color(p.deep);
-    // With the arena, the table is wood and the rim carved: only the mats keep the texture's color.
-    if (!this.arena?.materials.tabletop) this.ground.color.set(p.mid).multiplyScalar(0.55);
-    this.mat.color.set(p.mid).multiplyScalar(this.arena ? 1.1 : 0.8);
-    if (!this.arena?.materials.rim) this.rimMat.color.set(p.pool).multiplyScalar(0.35);
+    this.ground.color.set(p.mid).multiplyScalar(0.55);
+    this.mat.color.set(p.mid).multiplyScalar(0.8);
+    this.rimMat.color.set(p.pool).multiplyScalar(0.35);
     this.hemi.color.set(p.pool);
     this.hemi.groundColor.set(p.deep);
     this.pool.color.set(p.pool);
@@ -803,9 +753,8 @@ export class TableScene {
       m.position.set(x, height / 2 - 0.02, z);
       this.tableGroup.add(m);
     }
-    this.rim = bounds(outer);
-    this.places = { rim: this.rim, mats, piles: table.seats.map((s) => bounds(box(s.piles, 6))) };
-    // The key light's shadows cover the table and its props.
+    this.places = { rim: bounds(outer), mats, piles: table.seats.map((s) => bounds(box(s.piles, 6))) };
+    // The key light's shadows cover the table (a diorama aims them itself).
     const reach = Math.max(outer.w, outer.h) / 2 + 6;
     const cam = this.key.shadow.camera;
     cam.left = -reach;
@@ -816,10 +765,8 @@ export class TableScene {
     cam.far = 80;
     cam.updateProjectionMatrix();
     for (const child of this.tableGroup.children) child.receiveShadow = true;
-    this.placeFire();
     this.diorama?.layout(this.places);
     this.renderer.shadowMap.needsUpdate = true;
-    this.placeProps();
     // The pool's light falls off with the square of its height: the same light on the table whatever its size.
     const lift = Math.max(outer.w, outer.h) * 0.45;
     this.pool.position.set(0, lift, 0);
@@ -827,79 +774,15 @@ export class TableScene {
     this.requestRender();
   }
 
-  /** The fireplace off the table's left side, low, its light across the table (its strength grows with its distance). */
-  // (Its light is a point light: see the constructor.)
-  private placeFire() {
-    const rim = this.rim;
-    if (!rim) return;
-    const midX = (rim.x0 + rim.x1) / 2;
-    const midZ = (rim.z0 + rim.z1) / 2;
-    const k = tavernScale(rim);
-    this.fire.position.set(rim.x0 - 7 * k, 4.5 * k, midZ - 2 * k);
-    const d = this.fire.position.distanceTo(new Vector3(midX, 0, midZ));
-    // The tavern's fire; a diorama has its own lights.
-    this.fireBase = this.arena && !this.diorama ? 3 * d * d : 0;
-    this.fire.intensity = this.fireBase;
-  }
-
   /**
-   * The arena (null: the plain table): its HDRI lights the scene and shows in reflections, its wood covers the table,
-   * its leather and carved wood the mats and the rim, its props stand around the rim; or a diorama built in code.
+   * The arena (null, or none this version knows: the plain table): a diorama (PLAN-X: the shrine; PLAN-Y: the neon city;
+   * PLAN-AB: the tavern), its code loaded (a chunk of its own), built around the table; the plain ground, rim and pool
+   * give way to it. Done while the loading screen covers the board (its lights compile once).
    */
   async setArena(arena: Arena | null): Promise<void> {
-    // A diorama (PLAN-X): its code, its ground and its lights in place of the tavern's.
-    if (arena?.manifest.diorama) {
-      await this.setDiorama(arena);
-      return;
-    }
-    this.arena = arena;
-    // The fireplace lights the arena: the pool over the middle goes (once, while the loading screen still covers the
-    // board: the materials are compiled again for one light less, and every light costs on every pixel).
-    this.pool.visible = !arena;
-    // A room lit by its fire: the light from above only fills.
-    this.key.intensity = arena ? 0.8 : 1.5;
-    this.scene.environment = arena?.environment ?? null;
-    this.scene.environmentIntensity = 0.55;
-    const apply = (target: MeshStandardMaterial, m: ArenaMaterial | undefined, repeat: number, colored: boolean) => {
-      if (!m) return;
-      const tiled = (t: Texture | undefined) => {
-        if (!t) return null;
-        const c = t.clone();
-        c.repeat.set(repeat, repeat);
-        c.channel = 0;
-        return c;
-      };
-      target.map = colored ? tiled(m.map) : target.map;
-      target.normalMap = tiled(m.normalMap);
-      const arm = tiled(m.arm);
-      target.aoMap = arm;
-      target.roughnessMap = arm;
-      target.metalnessMap = arm;
-      target.roughness = 1;
-      target.metalness = 1;
-      if (colored) target.color.set("#ffffff");
-      target.needsUpdate = true;
-    };
-    if (arena) {
-      const size = this.ground.userData.size as number;
-      apply(this.ground, arena.materials.tabletop, size / (arena.materials.tabletop?.tile ?? size), true);
-      // The mats and the rim have UVs in world units (extruded shapes): one tile every `tile`.
-      apply(this.mat, arena.materials.mat, 1 / (arena.materials.mat?.tile ?? 1), false);
-      apply(this.rimMat, arena.materials.rim, 1 / (arena.materials.rim?.tile ?? 1), true);
-    }
-    this.placeProps();
-    this.placeFire();
-    this.applyQuality(this.governor.level);
-  }
-
-  /**
-   * A diorama (PLAN-X: the shrine; PLAN-Y: the neon city): its code loaded (a chunk of its own), built around the table; the tavern's ground,
-   * rim, fire and pool give way to it. Done while the loading screen covers the board (its lights compile once).
-   */
-  private async setDiorama(arena: Arena) {
-    const create = await DIORAMAS[arena.manifest.diorama as string]?.();
-    if (!create) return;
-    this.arena = arena;
+    const name = arena?.manifest.diorama;
+    const create = name ? await DIORAMAS[name]?.() : undefined;
+    if (!arena || !name || !create) return;
     this.pool.visible = false;
     this.ground.visible = false;
     for (const child of this.tableGroup.children) if (child.userData.rim) child.visible = false;
@@ -918,66 +801,13 @@ export class TableScene {
       quality: this.governor.level,
       season: seasonNow(),
     });
+    this.dioramaName = name;
     this.scene.add(this.diorama.group);
     if (this.diorama.ownMats) for (const child of this.tableGroup.children) if (child.userData.mat) child.visible = false;
     for (const card of this.cards.values()) this.diorama.dressCard?.(card.face.material as MeshStandardMaterial);
     this.diorama.dressCard?.(this.edgeMat);
     if (this.places) this.diorama.layout(this.places);
     this.applyQuality(this.governor.level);
-  }
-
-  /**
-   * The props around the rim: each sized by its largest dimension, set down on the table, turned; a flame lights its
-   * top. One whose footprint would reach inside the rim (a narrow screen) is left out: never on a battlefield.
-   */
-  private placeProps() {
-    this.propGroup.clear();
-    this.flames = [];
-    const arena = this.arena;
-    const rim = this.rim;
-    if (!arena || !rim) return;
-    const box = new Box3();
-    // Smaller around a smaller table (a phone): the room seen from the table keeps its proportions.
-    const k = tavernScale(rim);
-    const scale = (arena.manifest.metersToWorld ?? 12) * k;
-    for (const p of arena.manifest.props ?? []) {
-      const model = arena.models.get(p.model);
-      if (!model) continue;
-      const pose = propPose({ ...p, at: [p.at[0] * k, p.at[1] * k] }, rim);
-      const prop = new Group();
-      prop.add(model.clone(true));
-      prop.rotation.y = pose.turn;
-      // One scale for every prop: their models are in meters, their proportions stay those of life.
-      prop.scale.setScalar(scale);
-      prop.updateMatrixWorld(true);
-      box.setFromObject(prop);
-      // Its base on the table, its middle at its place; then pushed outward until it is clear of the battlefields.
-      prop.position.set(pose.x - (box.min.x + box.max.x) / 2, -0.02 - box.min.y, pose.z - (box.min.z + box.max.z) / 2);
-      const [ox, oz] = outward(p.anchor);
-      for (let step = 0; step < 80; step++) {
-        prop.updateMatrixWorld(true);
-        box.setFromObject(prop);
-        if (clearOfRim({ x0: box.min.x, x1: box.max.x, z0: box.min.z, z1: box.max.z }, rim)) break;
-        prop.position.x += ox * 0.25 * k;
-        prop.position.z += oz * 0.25 * k;
-      }
-      if (p.light) {
-        // A flame at its top; the higher it stands, the stronger, to light the table as a candle does.
-        const lift = box.max.y;
-        const flame = new PointLight("#ffb265", 1.6 * Math.max(1, lift) ** 2, 0, 2);
-        flame.position.set((box.min.x + box.max.x) / 2, lift + 0.15, (box.min.z + box.max.z) / 2);
-        flame.userData.base = flame.intensity;
-        this.flames.push(flame);
-        this.propGroup.add(flame);
-      }
-      prop.traverse((o) => {
-        o.castShadow = true;
-        o.receiveShadow = true;
-      });
-      this.propGroup.add(prop);
-    }
-    this.flameShadows();
-    this.renderer.shadowMap.needsUpdate = true;
   }
 
   private geometry(ratio: number) {
@@ -1166,7 +996,6 @@ export class TableScene {
   dispose(): void {
     cancelAnimationFrame(this.frame);
     clearTimeout(this.ambientTimer);
-    this.propGroup.clear();
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.post?.dispose();
     this.diorama?.dispose();

@@ -6,7 +6,7 @@
  * This module puts the parts together and runs their clock. Where things stand is the plan (`plan.ts`), in units of its
  * own: `group` scales them to the table. What they share is the air (`air.ts`): the lamps, the baked light of the city
  * (`glow.ts`), the searchlights, the dice. Under the table, the wet deck (`deck.ts`) and the black glass (`panels.ts`)
- * mirror the towers. High and Medium march the smog after the scene (`smog.ts`); Low has none of it and stands still.
+ * mirror the towers. High and Medium march the smog after the scene (`smog.ts`); in Low, each material fades in it.
  *
  * Two of the scene's own lights serve here, with their shadows: the great screen over the far right corner (`key`), of the
  * color of its ad, and the pad's magenta sign (`fire`).
@@ -38,7 +38,7 @@ import { createWeather } from "./weather";
 import { cityworks } from "./works";
 
 interface Detail {
-  /** The mirror: its size, the frames between two pictures (0: only when the scene is built), the deck's samples of it. */
+  /** The mirror: its size, the frames between two pictures, the deck's samples of it. */
   mirror: number;
   every: number;
   taps: number;
@@ -52,7 +52,7 @@ interface Detail {
 const DETAIL: Record<Quality, Detail> = {
   high: { mirror: 0.5, every: 1, taps: 5, cars: 1, rain: 1500, splashes: 240, puffs: 9 },
   medium: { mirror: 0.3, every: 2, taps: 4, cars: 0.7, rain: 800, splashes: 120, puffs: 6 },
-  low: { mirror: 0.3, every: 0, taps: 3, cars: 0.6, rain: 0, splashes: 0, puffs: 0 },
+  low: { mirror: 0.3, every: 2, taps: 3, cars: 0.6, rain: 360, splashes: 60, puffs: 4 },
 };
 
 /** A part of the scenery: what it draws, how it moves. */
@@ -243,14 +243,13 @@ export function createNeon(ctx: DioramaContext): Diorama {
     air.lamps.chart(eye.value, 0);
     const { every } = DETAIL[quality];
     frame++;
-    if (every > 0 && frame % every === 0) mirrorDue = true;
+    if (frame % every === 0) mirrorDue = true;
   };
 
   return {
     group,
     fireLit: true,
     ownMats: true,
-    fps: (q: Quality) => (q === "high" ? 60 : q === "medium" ? 30 : 0),
     layout(at: Places) {
       places = at;
       build();

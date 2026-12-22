@@ -10,9 +10,11 @@ import {
   Matrix4,
   type PerspectiveCamera,
   RedFormat,
+  RGBFormat,
   type Scene,
   ShaderMaterial,
   type Texture,
+  UnsignedInt101111Type,
   UnsignedIntType,
   Vector2,
   Vector3,
@@ -217,6 +219,12 @@ void main() {
 
 const MIPS = 6;
 
+/**
+ * Light alone, no alpha: 32 bits a pixel in place of a half float's 64. Multisampled, the scene's target is most of what a
+ * frame moves in memory: a chip that shares the computer's (the AMD Radeon 780M) saves an eighth to a quarter of a frame.
+ */
+const LIGHT = { format: RGBFormat, type: UnsignedInt101111Type } as const;
+
 export interface AirImage {
   renderer: WebGLRenderer;
   world: Scene;
@@ -264,13 +272,15 @@ export class ImageWithAir implements BoardPost {
   constructor(private o: AirImage) {
     const { renderer, camera, samples } = o;
     const size = renderer.getDrawingBufferSize(new Vector2());
-    this.scene = new WebGLRenderTarget(size.x, size.y, { type: HalfFloatType, samples });
+    this.scene = new WebGLRenderTarget(size.x, size.y, { ...LIGHT, samples });
     this.scene.depthTexture = new DepthTexture(size.x, size.y, UnsignedIntType);
     const plain = () =>
       new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
     this.mist = plain();
-    this.bloom = Array.from({ length: MIPS }, plain);
-    this.glow = Array.from({ length: MIPS - 1 }, plain);
+    const light = () =>
+      new WebGLRenderTarget(1, 1, { ...LIGHT, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter });
+    this.bloom = Array.from({ length: MIPS }, light);
+    this.glow = Array.from({ length: MIPS - 1 }, light);
     const pass = (fragmentShader: string, uniforms: ShaderMaterial["uniforms"], defines: Record<string, number | string> = {}) =>
       new ShaderMaterial({
         vertexShader: QUAD,

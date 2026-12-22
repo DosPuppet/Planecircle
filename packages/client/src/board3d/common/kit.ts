@@ -78,6 +78,10 @@ export class Joinery {
     return this;
   }
 
+  get empty(): boolean {
+    return this.parts.length === 0;
+  }
+
   /** The same parts again (a side of a roof, a post of a row). */
   copy(): Joinery {
     const c = new Joinery();
