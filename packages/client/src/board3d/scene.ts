@@ -46,7 +46,7 @@ import { Springs } from "./motion";
 import { FX_COLORS, Particles } from "./particles";
 import { type BoardPost, Post } from "./post";
 import type { CardPose } from "./project";
-import { ArenaClock, Governor, nextPicture, PRESETS, type Quality, restRate } from "./quality";
+import { ArenaClock, Governor, lower, nextPicture, PICTURE_MS, PRESETS, type Quality, restRate, softer, Trial } from "./quality";
 import { Runes } from "./runes";
 import { type Rect, type Table, toWorld } from "./seats";
 import { CardTextures, textureKey } from "./textures";
@@ -225,10 +225,19 @@ export class TableScene {
   private handFace: ShapeGeometry;
   private handSource: () => HandPose[] = () => [];
   private viewport = { w: 1, h: 1 };
-  /** Light, shadows and bloom (W6): the key light casts the shadows; the governor steps the quality down. */
+  /** Light, shadows and bloom (W6): the key light casts the shadows. */
   private key = new DirectionalLight("#fff4e6", 1.5);
   private post: BoardPost | null = null;
-  private governor: Governor;
+  /** The quality drawn. */
+  private level: Quality;
+  /** Automatic quality during a game: watches the frames, gives up pixels when they stay slow. */
+  private governor = new Governor(() => this.slowed());
+  /** Automatic quality being tried, behind the loading screen. */
+  private trial: Trial | null = null;
+  /** There is something to watch for: pixels to give up, and frames slow because of the pictures. */
+  private watched = true;
+  /** The most device pixels per CSS pixel: the quality's, less once the game was slow. */
+  private sharpness = 1;
   private continued = false;
   private glowColors: Record<string, string> = {};
   private rimMaterials = new Map<string, MeshBasicMaterial>();
@@ -237,6 +246,8 @@ export class TableScene {
   private ambientTimer = 0;
   /** Frames drawn (dev checks). */
   renders = 0;
+  /** Times the arena was laid out, that is built (dev checks: a resize keeps it). */
+  builds = 0;
   /** Effects (W7): particles, the effects waiting for their time, the light of a turn's sweep. */
   private particles = new Particles();
   private runes = new Runes();
@@ -257,10 +268,12 @@ export class TableScene {
     /** 1 normally, faster in the fast test mode, Infinity with reduced motion (cards jump). */
     speed = 1,
     quality: Quality = "high",
-    /** The quality drawn, at the start and whenever the governor steps it down (shown in the Graphics setting). */
+    /** The quality drawn, at the start and whenever it changes (shown in the Graphics setting). */
     private onQuality: (q: Quality) => void = () => {},
-    /** Automatic quality: the governor steps it down on slow frames; chosen by hand, it stays. */
+    /** Automatic quality: judged behind the loading screen, then watched; chosen by hand, it stays. */
     private auto = true,
+    /** Automatic quality: the one to start the next game at (this one was too much for the device). */
+    private onSettled: (q: Quality) => void = () => {},
   ) {
     this.springs = new Springs(speed);
     this.speed = speed;
@@ -293,7 +306,7 @@ export class TableScene {
     this.scene.add(this.key, this.key.target, this.fire, this.ambient, this.hemi, this.pool);
     ground.receiveShadow = true;
     canvas.addEventListener("webglcontextlost", this.onContextLost);
-    this.governor = new Governor(quality, (q) => this.applyQuality(q));
+    this.level = quality;
     this.applyQuality(quality);
   }
 
@@ -352,14 +365,73 @@ export class TableScene {
   /** A quality chosen in the Graphics setting: a level by hand (it stays), or automatic from `level`. */
   setQuality(level: Quality, auto: boolean): void {
     this.auto = auto;
-    if (this.governor.level === level) return;
-    this.governor.level = level;
-    this.applyQuality(level);
+    this.trial = null;
+    if (this.level !== level) this.applyQuality(level);
+    // The loading screen waits for a picture, though nothing changed (a quality chosen, then the one before again).
+    this.requestRender();
+  }
+
+  /**
+   * Automatic quality, behind the loading screen, the arena drawn: called until it is true, that is once the quality drawn
+   * keeps pace; a lower one is built when it does not (here, not during the game).
+   */
+  settle(): boolean {
+    const next = this.auto && !this.lost ? lower(this.level) : null;
+    if (!next) return true;
+    this.trial ??= new Trial();
+    // Drawn back to back until the next call.
+    this.live(400);
+    const verdict = this.trial.verdict();
+    if (!verdict) return false;
+    this.trial = null;
+    if (verdict === "fast" || this.cost() <= PICTURE_MS) return true;
+    this.onSettled(next);
+    this.applyQuality(next);
+    return false;
+  }
+
+  /** What a picture costs (ms), a card in flight (its shadow drawn too): several, waited for together. */
+  private cost(): number {
+    const count = 12;
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+    wait();
+    const began = performance.now();
+    for (let i = 0; i < count; i++) {
+      this.renderer.shadowMap.needsUpdate = true;
+      this.draw(performance.now());
+    }
+    wait();
+    return (performance.now() - began) / count;
+  }
+
+  /**
+   * The frames stay slow during a game. The arena is not built again under the player's eyes (it would hold the page):
+   * fewer pixels at once, and a lower quality for the next game. Slow for another reason than the pictures (a browser
+   * saving the battery draws at half the rate): nothing to give up.
+   */
+  private slowed(): void {
+    const ours = this.cost() > PICTURE_MS;
+    const next = ours ? softer(this.renderer.getPixelRatio()) : null;
+    if (ours) this.onSettled(lower(this.level) ?? this.level);
+    this.watched = next !== null;
+    if (next === null) return;
+    this.sharpness = next;
+    this.resize();
+  }
+
+  /** The drawing buffer at the board's size and the pixel ratio in force. It comes back blank: a picture must follow. */
+  private resize(): void {
+    const { w, h } = this.viewport;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.sharpness));
+    this.renderer.setSize(w, h, false);
+    this.post?.setSize(w, h, this.renderer.getPixelRatio());
   }
 
   /** The quality drawn now (dev checks). */
   get quality(): Quality {
-    return this.governor.level;
+    return this.level;
   }
 
   /**
@@ -368,8 +440,9 @@ export class TableScene {
    */
   private applyQuality(q: Quality) {
     const p = PRESETS[q];
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, p.dpr));
-    this.renderer.setSize(this.viewport.w, this.viewport.h, false);
+    this.level = q;
+    this.sharpness = p.dpr;
+    this.watched = true;
     const shadows = p.shadows > 0;
     if (this.renderer.shadowMap.enabled !== shadows) {
       this.renderer.shadowMap.enabled = shadows;
@@ -396,7 +469,7 @@ export class TableScene {
     this.diorama?.setQuality(q);
     this.post?.dispose();
     this.post = p.bloom ? (this.diorama?.post?.(p.samples) ?? new Post(this.renderer, this.scene, this.camera, p.samples)) : null;
-    this.post?.setSize(this.viewport.w, this.viewport.h, this.renderer.getPixelRatio());
+    this.resize();
     this.renderer.shadowMap.needsUpdate = true;
     this.requestRender();
   }
@@ -433,7 +506,27 @@ export class TableScene {
   private tick = (now: number) => {
     this.frame = 0;
     const ms = Math.max(0, now - this.last);
-    if (this.auto) this.governor.frame(ms, this.continued);
+    if (this.continued) this.trial?.frame(ms);
+    if (this.auto && this.watched) this.governor.frame(ms, this.continued);
+    const busy = this.draw(now);
+    // Animation frames follow each other (the governor judges them, and a diorama at the full rate); between them, a
+    // diorama held to a lower rate, by a timer.
+    const ambient = this.ambientFps();
+    this.continued = busy || now < this.liveUntil || ambient >= 50;
+    if (this.continued) this.frame = requestAnimationFrame(this.tick);
+    else if (ambient > 0 && !this.ambientTimer)
+      this.ambientTimer = window.setTimeout(
+        () => {
+          this.ambientTimer = 0;
+          this.requestRender();
+        },
+        nextPicture(ambient, performance.now() - now),
+      );
+  };
+
+  /** One picture, at `now`. True while something moves on the table (cards in flight, effects). */
+  private draw(now: number): boolean {
+    const ms = Math.max(0, now - this.last);
     const dt = Math.min(0.05, ms / 1000);
     this.last = now;
     const moving = this.springs.step(dt);
@@ -456,25 +549,13 @@ export class TableScene {
       this.renderer.render(this.handScene, this.camera);
       this.renderer.autoClear = true;
     }
-    // Animation frames follow each other (the governor judges them, and a diorama at the full rate); between them, a
-    // diorama held to a lower rate, by a timer.
-    const ambient = this.ambientFps();
-    this.continued = moving || effects || now < this.liveUntil || ambient >= 50;
-    if (this.continued) this.frame = requestAnimationFrame(this.tick);
-    else if (ambient > 0 && !this.ambientTimer)
-      this.ambientTimer = window.setTimeout(
-        () => {
-          this.ambientTimer = 0;
-          this.requestRender();
-        },
-        nextPicture(ambient, performance.now() - now),
-      );
-  };
+    return moving || effects;
+  }
 
   /** Pictures a second between two moves: the arena's life, none on the plain table. */
   private ambientFps(): number {
     const { speed, software } = this;
-    return this.diorama ? restRate(this.governor.level, { speed, software }) : 0;
+    return this.diorama ? restRate(this.level, { speed, software }) : 0;
   }
 
   /**
@@ -684,7 +765,6 @@ export class TableScene {
 
   /** Size of the canvas (CSS px) and the camera's framing. */
   setView(width: number, height: number, framing: Framing): void {
-    this.renderer.setSize(width, height, false);
     this.camera.fov = framing.fov;
     this.camera.aspect = width / Math.max(1, height);
     this.camera.near = framing.near;
@@ -694,9 +774,14 @@ export class TableScene {
     this.camera.lookAt(this.target);
     this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
+    const same = this.viewport.w === width && this.viewport.h === height;
     this.viewport = { w: width, h: height };
-    this.post?.setSize(width, height, this.renderer.getPixelRatio());
     this.renderer.shadowMap.needsUpdate = true;
+    if (!same) {
+      this.resize();
+      // At once: until the next picture, a canvas that has just changed size is blank.
+      if (this.renders && !this.lost) this.draw(performance.now());
+    }
     this.live(400);
   }
 
@@ -765,7 +850,7 @@ export class TableScene {
     cam.far = 80;
     cam.updateProjectionMatrix();
     for (const child of this.tableGroup.children) child.receiveShadow = true;
-    this.diorama?.layout(this.places);
+    this.layOut();
     this.renderer.shadowMap.needsUpdate = true;
     // The pool's light falls off with the square of its height: the same light on the table whatever its size.
     const lift = Math.max(outer.w, outer.h) * 0.45;
@@ -798,7 +883,7 @@ export class TableScene {
       fire: this.fire,
       mats: this.mat,
       arena,
-      quality: this.governor.level,
+      quality: this.level,
       season: seasonNow(),
     });
     this.dioramaName = name;
@@ -806,8 +891,15 @@ export class TableScene {
     if (this.diorama.ownMats) for (const child of this.tableGroup.children) if (child.userData.mat) child.visible = false;
     for (const card of this.cards.values()) this.diorama.dressCard?.(card.face.material as MeshStandardMaterial);
     this.diorama.dressCard?.(this.edgeMat);
-    if (this.places) this.diorama.layout(this.places);
-    this.applyQuality(this.governor.level);
+    this.layOut();
+    this.applyQuality(this.level);
+  }
+
+  /** The arena built around the table (its first picture right after takes its shaders from the parts it replaces). */
+  private layOut(): void {
+    if (!this.diorama || !this.places) return;
+    this.builds++;
+    this.diorama.layout(this.places);
   }
 
   private geometry(ratio: number) {

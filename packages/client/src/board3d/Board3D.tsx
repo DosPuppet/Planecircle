@@ -20,7 +20,7 @@ import { probe3d } from "../graphics";
 import { useT } from "../localize";
 import { myActions, subscribeUpdates, useGame } from "../store";
 import { type Arena, loadArena } from "./assets";
-import { frameSeats, type Room, roomOn, viewProjection } from "./camera";
+import { frameKept, frameSeats, heldMeasures, type Measures, type Room, roomOn, viewProjection } from "./camera";
 import { DIORAMA_ROOM } from "./diorama";
 import { fxFor } from "./fxmap";
 import { type CardNode, pileNodes, tableNodes } from "./model";
@@ -43,14 +43,11 @@ import { type Rect, type Table, toWorld } from "./seats";
 /** Where automatic quality starts: high with a graphics card, low on a software renderer (the player tries anyway). */
 const autoQuality = (): Quality => (probe3d().ok ? "high" : "low");
 
-interface Measures {
-  w: number;
-  h: number;
-  /** Heights of the HUD: opponents' bars, center strip, your bar and hand. */
-  top: number;
-  center: number;
-  bottom: number;
-}
+/** Automatic quality: what each arena came down to on this device, for the next game (never up again in the session). */
+const settledAt = new Map<string, Quality>();
+
+/** A window being resized: its table is laid out again once it has kept still this long (ms). */
+const STILL = 300;
 
 const translate = (x: number, y: number): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1];
 
@@ -101,19 +98,18 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   const [ready, setReady] = useState<"loading" | "leaving" | "ready">("loading");
   const readyRef = useRef(ready);
   readyRef.current = ready;
-  // A diorama built again (a new size, a new quality) holds the page's script for a moment (its meshes, its shaders
-  // compiled at the next frame): the loading screen first, painted before the work starts, the changes of a resize
-  // gathered (150 ms), then gone once the scene has drawn again. The plain table and the first load do the work at once.
+  // Another quality chosen during a game: the arena is built again and its shaders compiled, which holds the page's script
+  // for a moment. The loading screen first, painted before the work starts, then gone once the scene has drawn again (and,
+  // automatic, once its quality has been judged). The plain table and the first load do the work at once. Nothing else
+  // brings it back: a resize keeps the arena (`held`, below).
   const [rebuild, setRebuild] = useState<"off" | "on" | "leaving">("off");
-  const works = useRef(new Map<string, () => void>());
   const rebuildRun = useRef(0);
-  const heavy = useCallback((kind: string, work: () => void) => {
+  const heavy = useCallback((work: () => void) => {
     const scene = sceneRef.current;
     if (!scene || readyRef.current !== "ready" || !scene.dioramaShown) {
       work();
       return;
     }
-    works.current.set(kind, work);
     setRebuild("on");
     const run = ++rebuildRun.current;
     const current = () => run === rebuildRun.current;
@@ -123,13 +119,12 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
           if (!current()) return;
-          for (const w of works.current.values()) w();
-          works.current.clear();
+          work();
           const drawn = scene.renders;
           const since = performance.now();
           const wait = () => {
             if (!current()) return;
-            if (scene.renders <= drawn && performance.now() - since < 3000) {
+            if ((scene.renders <= drawn || !scene.settle()) && performance.now() - since < 10_000) {
               requestAnimationFrame(wait);
               return;
             }
@@ -160,7 +155,11 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
         center: centerRef.current?.offsetHeight ?? 0,
         bottom: bottomRef.current?.offsetHeight ?? 0,
       };
-      setMeasures((cur) => (Object.entries(next).every(([k, v]) => cur[k as keyof Measures] === v) ? cur : next));
+      // While the loading screen is there, as measured; then the table no longer moves with the HUD.
+      setMeasures((cur) => {
+        if (readyRef.current !== "loading") return heldMeasures(cur, next);
+        return Object.entries(next).every(([k, v]) => cur[k as keyof Measures] === v) ? cur : next;
+      });
     };
     measure();
     const ro = new ResizeObserver(measure);
@@ -180,10 +179,16 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
     const asked = import.meta.env.DEV ? new URLSearchParams(location.search).get("quality") : null;
     const choice = useGame.getState().quality3d;
     const quality: Quality =
-      asked === "low" || asked === "medium" || asked === "high" ? asked : choice !== "auto" ? choice : autoQuality();
+      asked === "low" || asked === "medium" || asked === "high"
+        ? asked
+        : choice !== "auto"
+          ? choice
+          : (settledAt.get(arenaId) ?? autoQuality());
     let scene: TableScene;
     try {
-      scene = new TableScene(canvas, onFail, speed, quality, useGame.getState().setBoard3dQuality, !asked && choice === "auto");
+      const auto = !asked && choice === "auto";
+      const settled = (q: Quality) => settledAt.set(arenaId, q);
+      scene = new TableScene(canvas, onFail, speed, quality, useGame.getState().setBoard3dQuality, auto, settled);
       sceneRef.current = scene;
     } catch {
       onFail();
@@ -222,10 +227,24 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   const players = view ? [view.viewer, ...view.opponents] : [];
   const playersKey = players.join(" ");
   // biome-ignore lint/correctness/useExhaustiveDependencies: the players are keyed by playersKey
-  const { table, framing } = useMemo(
-    () => frameSeats({ w: m.w, h: m.h }, players, { top: m.top, center: m.center, bottom: m.bottom }, roomOn(m, room)),
-    [m, playersKey, room],
+  const best = useMemo(() => frameSeats(m, players, m, roomOn(m, room)), [m, playersKey, room]);
+  // The table as the arena was built around it: through a resize it stays, seen by a camera that shows it whole, and is
+  // laid out again (the arena built again) only when the window's shape has changed too much for it.
+  const [held, setHeld] = useState<{ table: Table; playersKey: string } | null>(null);
+  const kept = useMemo(
+    () => (held?.playersKey === playersKey ? frameKept(m, held.table, m, roomOn(m, room), best) : null),
+    [held, playersKey, m, room, best],
   );
+  const table = kept && held ? held.table : best.table;
+  const framing = kept ? kept.framing : best.framing;
+  useEffect(() => {
+    if (ready === "loading" || !m.w || !m.h) return;
+    const lay = () => setHeld({ table: best.table, playersKey });
+    if (!kept) return lay();
+    if (kept.fits) return;
+    const timer = window.setTimeout(lay, STILL);
+    return () => window.clearTimeout(timer);
+  }, [ready, m, kept, best, playersKey]);
   const aspect = m.w / Math.max(1, m.h);
   const vp = useMemo(() => viewProjection(framing, aspect), [framing, aspect]);
   const size = { w: m.w, h: m.h };
@@ -337,11 +356,11 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   }, [theme]);
   useEffect(() => {
     if (!m.w || !m.h) return;
-    heavy("layout", () => {
-      sceneRef.current?.setView(m.w, m.h, framing);
-      sceneRef.current?.setTable(table);
-    });
-  }, [m, framing, table, heavy]);
+    sceneRef.current?.setView(m.w, m.h, framing);
+  }, [m, framing]);
+  useEffect(() => {
+    if (table.w && table.h) sceneRef.current?.setTable(table);
+  }, [table]);
   // biome-ignore lint/correctness/useExhaustiveDependencies: redrawn when the cards or their places change (signature)
   useEffect(() => {
     sceneRef.current?.setCards([...nodes, ...piles], lang, start);
@@ -363,8 +382,9 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   useEffect(() => {
     if (appliedQuality.current === quality3d) return;
     appliedQuality.current = quality3d;
-    heavy("quality", () => sceneRef.current?.setQuality(quality3d === "auto" ? autoQuality() : quality3d, quality3d === "auto"));
-  }, [quality3d, heavy]);
+    settledAt.delete(arenaId);
+    heavy(() => sceneRef.current?.setQuality(quality3d === "auto" ? autoQuality() : quality3d, quality3d === "auto"));
+  }, [quality3d, heavy, arenaId]);
   // The DOM hand moves by its own springs (hover, drag, a card coming in): the meshes follow while it does.
   useEffect(() => {
     const row = bottomRef.current;
@@ -397,6 +417,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       quality: () => sceneRef.current?.quality,
       particles: () => sceneRef.current?.particlesAlive ?? 0,
       renders: () => sceneRef.current?.renders ?? 0,
+      builds: () => sceneRef.current?.builds ?? 0,
       debugScene: () => sceneRef.current,
       projectedRect(id: string) {
         const { nodes: ns, vp: m4, size: sz } = latest.current;
@@ -423,7 +444,8 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       const images = scene.cardImages;
       setCards((cur) => (cur.started === images.started && cur.settled === images.settled ? cur : images));
       const settled = images.started > 0 ? images.settled >= images.started : performance.now() - since > 1500;
-      if ((arenaDone && settled && scene.renders > 0) || performance.now() - since > 20_000) {
+      // Automatic quality, judged on the whole table: a lower one is built here, not during the game.
+      if ((arenaDone && settled && scene.renders > 0 && scene.settle()) || performance.now() - since > 20_000) {
         setReady("leaving");
         window.setTimeout(() => setReady("ready"), 450);
       }

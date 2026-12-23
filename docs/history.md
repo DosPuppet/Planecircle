@@ -489,3 +489,12 @@ After the shrine and the neon city, the user asked for the tavern, the arena eve
 - **Light:** the fire is a volume of flame; the shadows of every flame on the table and on the floor are baked when the hall is built, and still dance, because the hearth's light comes from three places that breathe in turn; the moon comes through leaded windows, off screen; smoke takes all of it.
 - **Cost:** on the AMD Radeon 780M, a frame in High takes 8.1 ms instead of 19, in Medium about 5 instead of 11.6; on the RTX 4080, about 2 ms instead of 6.5. The arena's download goes from 10.6 to 7.9 MB. Between moves it now draws 60 pictures a second in High (20 before), 30 in Medium, 20 in Low (none before): the three arenas live in every quality, the user's wish.
 - **Shared code:** the three arenas are dioramas, and the props' code is gone from the scene; the image chain holds its light in half the memory, which makes the three arenas cheaper; a diorama can take notice of the game (`react`).
+
+## 26. The 3D board no longer reloads during a game (2026-12-23)
+
+The user saw the page "refresh as if it changed resolution" and the table load again, often, when an effect played. Two causes, both measured in the application.
+
+- **The HUD's height:** the table was laid out from the exact heights of the bars and of the center strip, and any change built the whole arena again behind the loading screen. On a touch screen the strip grows by 2 to 10 px each time a target is chosen or mana is paid by hand (two reloads per spell); in Commander, a line of chips more (a partner, commander damage) does the same to the bars. The table no longer follows them.
+- **Automatic quality:** each game started in High and stepped down in the middle of it, which changed the resolution and built the arena again. It is now settled behind the loading screen, and remembered for the next games.
+- **Resizing:** the arena stays as it is built and the camera moves. A window of quite another shape still has it built again, without the loading screen: the shaders are kept, 0.1 to 0.4 s instead of 1.5 to 3. The camera's framing, worked out in closed form, takes 1 to 2 ms instead of 80 or more.
+- **Tests:** `camera.test.ts`, `quality.test.ts`, `retired.test.ts`; `board3d-smoke` grows the HUD and resizes the window in each arena and counts what is built.

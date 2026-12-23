@@ -1,6 +1,6 @@
 /**
- * Quality of the 3D board (PLAN-W W6): three presets, and a governor that steps down when the frames are too slow
- * (it never steps up again in the session: a board that stutters once would stutter again). Pure.
+ * Quality of the 3D board (PLAN-W W6): three presets; automatic, it is tried behind the loading screen, then watched
+ * during the game (never up again in the session: a board that stutters once would stutter again). Pure.
  */
 
 export type Quality = "high" | "medium" | "low";
@@ -53,7 +53,7 @@ export class ArenaClock {
 
   /** A picture drawn at `now` (ms); `alive`: the arena lives between moves; `dt`: the step of what moves (s). Its step. */
   tick(now: number, alive: boolean, dt: number): number {
-    const step = alive ? Math.min(0.25, (now - this.at) / 1000) : dt;
+    const step = alive ? Math.min(0.25, Math.max(0, now - this.at) / 1000) : dt;
     this.at = now;
     this.time += step;
     return step;
@@ -67,34 +67,78 @@ export function lower(q: Quality): Quality | null {
   return ORDER[ORDER.indexOf(q) + 1] ?? null;
 }
 
-/** Too slow: the median frame of the window above this (ms), that is under about 45 frames per second. */
+/** Too slow: the median frame of a window above this (ms), that is under about 45 frames per second. */
 export const SLOW_MS = 22;
-/** Frames measured before judging (about two seconds of animation). */
-export const WINDOW = 90;
+
+const median = (list: number[]): number => [...list].sort((a, b) => a - b)[Math.floor(list.length / 2)] ?? 0;
+
+/** The dearest picture (ms) that keeps pace with a 60 Hz screen, the page around it drawn too. */
+export const PICTURE_MS = 14;
+
+/** Frames in a row that show a quality keeps pace, and how long (ms) a graphics card may take to wake up before. */
+export const TRIAL = 20;
+export const WARM_UP = 2000;
 
 /**
- * Watches the frames drawn back to back (an animation: a card flying, the hand moving) and steps the quality down when
- * their median is too slow. A frame after a pause is not counted (its time includes the pause).
+ * Automatic quality tried behind the loading screen, from the time between frames drawn back to back. Fast as soon as
+ * enough frames in a row keep pace; slow only once the graphics card has had time to wake up: just after the loading, it
+ * still runs at its idle clock and takes four or five times as long for the same picture. That time is counted in frames
+ * drawn, the first left out: it holds the shaders' compiling, which the card spends idle. Null: not known yet.
+ */
+export class Trial {
+  private frames: number[] = [];
+  /** Time drawn (ms); null before the first frame. */
+  private spent: number | null = null;
+
+  frame(ms: number): void {
+    if (this.spent === null) {
+      this.spent = 0;
+      return;
+    }
+    this.spent += ms;
+    this.frames.push(ms);
+    if (this.frames.length > TRIAL) this.frames.shift();
+  }
+
+  verdict(): "fast" | "slow" | null {
+    if (this.frames.length < TRIAL) return null;
+    if (median(this.frames) <= SLOW_MS) return "fast";
+    return (this.spent ?? 0) > WARM_UP ? "slow" : null;
+  }
+}
+
+/** Pixel ratios given up one after the other when the board slows down during a game (the arena stays as it is built). */
+const SHARPNESS = [1.25, 1];
+
+/** The next pixel ratio under `ratio`, or null when there is none to give up. */
+export function softer(ratio: number): number | null {
+  return SHARPNESS.find((r) => r < ratio) ?? null;
+}
+
+/** Frames measured before judging (about two seconds of animation). */
+export const WINDOW = 90;
+/** Slow windows in a row before anything changes: not for one busy moment. */
+export const SLOW_WINDOWS = 3;
+
+/**
+ * Watches the frames drawn back to back during a game (an animation: a card flying, the hand moving) and calls `onSlow`
+ * when they stay too slow, window after window. A frame after a pause is not counted (its time includes the pause).
  */
 export class Governor {
   private frames: number[] = [];
+  private slow = 0;
 
-  constructor(
-    public level: Quality,
-    private onChange: (q: Quality) => void,
-  ) {}
+  constructor(private onSlow: () => void) {}
 
   /** A frame drawn `ms` after the previous one, which was drawn too (`continued`). */
   frame(ms: number, continued: boolean): void {
     if (!continued) return;
     this.frames.push(ms);
     if (this.frames.length < WINDOW) return;
-    const sorted = [...this.frames].sort((a, b) => a - b);
-    const median = sorted[Math.floor(sorted.length / 2)] as number;
+    this.slow = median(this.frames) > SLOW_MS ? this.slow + 1 : 0;
     this.frames = [];
-    const next = median > SLOW_MS ? lower(this.level) : null;
-    if (!next) return;
-    this.level = next;
-    this.onChange(next);
+    if (this.slow < SLOW_WINDOWS) return;
+    this.slow = 0;
+    this.onSlow();
   }
 }

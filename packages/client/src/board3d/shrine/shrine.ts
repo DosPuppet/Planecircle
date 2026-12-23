@@ -14,6 +14,7 @@ import { Color, type DirectionalLight, Group, type Light, Matrix4, Mesh, type Ob
 import { Joinery } from "../common/kit";
 import { candle } from "../common/lamps";
 import { createNoise } from "../common/noise";
+import { Retired } from "../common/retired";
 import type { Diorama, DioramaContext, Places } from "../diorama";
 import { REFLECT, reflected } from "../planar";
 import type { Quality } from "../quality";
@@ -129,12 +130,13 @@ export function createShrine(ctx: DioramaContext): Diorama {
   let places: Places | null = null;
   let plan: ShrinePlan | null = null;
   let parts: Part[] = [];
+  const retired = new Retired();
   const haze: HazePlace = { stage: new Vector4(), deck: 0 };
   const hazeLook: HazeLook = { moon: new Vector3(), sky: new Vector3(), fire: new Vector3(), bank: 2.2, veil: 0.2, glow: 0.035 };
 
   const clear = () => {
     group.clear();
-    for (const p of parts) p.dispose();
+    retired.add(parts);
     parts = [];
     night.lamps.clear();
   };
@@ -337,6 +339,7 @@ export function createShrine(ctx: DioramaContext): Diorama {
     },
     update(_dt: number, time: number) {
       clock = time;
+      retired.step();
       step(time);
     },
     setQuality(q: Quality) {
@@ -346,6 +349,7 @@ export function createShrine(ctx: DioramaContext): Diorama {
     },
     dispose() {
       clear();
+      retired.dispose();
       lacquer.dispose();
       sky.dispose();
       night.lamps.dispose();

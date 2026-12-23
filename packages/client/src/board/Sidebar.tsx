@@ -337,7 +337,7 @@ function PaceControl() {
 /** Graphics: animated table and tilted battlefield, or light (less powerful devices). */
 /**
  * The 3D board's state: the graphics card the browser draws with (on a laptop, it may be the integrated one) and the
- * quality drawn (the governor steps it down when frames are slow).
+ * quality drawn (automatic, it is the one the device keeps pace with).
  */
 function Board3dNote({ renderer }: { renderer: string }) {
   const quality = useGame((s) => s.board3dQuality);

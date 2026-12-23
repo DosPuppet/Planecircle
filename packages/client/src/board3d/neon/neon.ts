@@ -14,6 +14,7 @@
 import { Color, Group, type Light, Mesh, type Object3D, Vector3, Vector4 } from "three";
 import { Joinery } from "../common/kit";
 import { createNoise, hash } from "../common/noise";
+import { Retired } from "../common/retired";
 import type { Diorama, DioramaContext, Places } from "../diorama";
 import { planarReflection, REFLECT, reflected } from "../planar";
 import type { Quality } from "../quality";
@@ -91,13 +92,14 @@ export function createNeon(ctx: DioramaContext): Diorama {
   let places: Places | null = null;
   let plan: NeonPlan | null = null;
   let parts: Part[] = [];
+  const retired = new Retired();
   let screens: Screens | null = null;
   let frame = 0;
   let mirrorDue = true;
 
   const clear = () => {
     group.clear();
-    for (const p of parts) p.dispose();
+    retired.add(parts);
     parts = [];
     screens = null;
     air.lamps.clear();
@@ -115,7 +117,6 @@ export function createNeon(ctx: DioramaContext): Diorama {
     group.scale.setScalar(p.unit);
     group.updateMatrixWorld(true);
     u.uUnit.value = 1 / p.unit;
-    eye.value.copy(ctx.camera.position).divideScalar(p.unit);
     sheen.lay(p);
     ctx.key.position.set(roof.x1 + 4, 9, roof.z0 - 5).multiplyScalar(p.unit);
     ctx.fire.position.set(roof.x0 + PAD_SIGNS.left.at, 0.62, roof.z0 + 0.62).multiplyScalar(p.unit);
@@ -237,6 +238,8 @@ export function createNeon(ctx: DioramaContext): Diorama {
     if (!plan) return;
     const time = Number.isNaN(pinned) ? now : pinned;
     u.uTime.value = time;
+    // The camera moves when the window changes size.
+    eye.value.copy(ctx.camera.position).divideScalar(plan.unit);
     for (const p of parts) p.update?.(time);
     // The great screen over the corner: its ad's color, on the table.
     if (screens) ctx.key.color.copy(screens.shed(1)).lerp(white, 0.58);
@@ -262,6 +265,7 @@ export function createNeon(ctx: DioramaContext): Diorama {
     },
     update(_dt: number, time: number) {
       clock = time;
+      retired.step();
       step(time);
     },
     setQuality(q: Quality) {
@@ -271,6 +275,7 @@ export function createNeon(ctx: DioramaContext): Diorama {
     },
     dispose() {
       clear();
+      retired.dispose();
       atlas.texture.dispose();
       air.dispose();
       sheen.dispose();

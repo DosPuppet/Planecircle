@@ -6,9 +6,13 @@ import {
   lower,
   nextPicture,
   PRESETS,
-  type Quality,
   restRate,
   SLOW_MS,
+  SLOW_WINDOWS,
+  softer,
+  TRIAL,
+  Trial,
+  WARM_UP,
   WINDOW,
 } from "../../src/board3d/quality";
 
@@ -61,26 +65,62 @@ describe("3D board quality", () => {
     expect(clock.tick(3_607_000, true, 0.016)).toBe(0.25);
   });
 
-  it("steps down after a window of slow frames, never up; frames after a pause do not count", () => {
-    const changes: Quality[] = [];
-    const g = new Governor("high", (q) => changes.push(q));
-    for (let i = 0; i < WINDOW * 3; i++) g.frame(16.7, true);
-    expect(changes).toEqual([]);
-    // Long gaps after a pause (the board idle) are not slow frames.
-    for (let i = 0; i < WINDOW * 3; i++) g.frame(800, false);
-    expect(changes).toEqual([]);
-    for (let i = 0; i < WINDOW; i++) g.frame(SLOW_MS + 10, true);
-    expect(changes).toEqual(["medium"]);
-    for (let i = 0; i < WINDOW; i++) g.frame(40, true);
-    for (let i = 0; i < WINDOW; i++) g.frame(40, true);
-    expect(changes).toEqual(["medium", "low"]);
-    expect(g.level).toBe("low");
+  it("a quality is tried behind the loading screen: fast at once, slow only once the graphics card has woken up", () => {
+    const run = (t: Trial, ms: number, frames: number) => {
+      for (let i = 0; i < frames; i++) t.frame(ms);
+    };
+    // The first frame holds the shaders' compiling: left out.
+    const fast = new Trial();
+    run(fast, 2500, 1);
+    run(fast, 16.7, TRIAL - 1);
+    expect(fast.verdict()).toBeNull();
+    run(fast, 16.7, 1);
+    expect(fast.verdict()).toBe("fast");
+    // Just after the loading, a picture takes four or five times as long, for up to a second: not a slow device.
+    const waking = new Trial();
+    run(waking, 2500, 1);
+    run(waking, 34, 35);
+    expect(waking.verdict()).toBeNull();
+    run(waking, 16.7, TRIAL);
+    expect(waking.verdict()).toBe("fast");
+    // Still slow after that: too much for this device.
+    const slow = new Trial();
+    run(slow, 2500, 1);
+    run(slow, 40, Math.floor(WARM_UP / 40));
+    expect(slow.verdict()).toBeNull();
+    run(slow, 40, 2);
+    expect(slow.verdict()).toBe("slow");
   });
 
-  it("a few slow frames among fast ones (a texture uploaded) do not step down", () => {
-    const changes: Quality[] = [];
-    const g = new Governor("high", (q) => changes.push(q));
-    for (let i = 0; i < WINDOW; i++) g.frame(i % 5 === 0 ? 60 : 16, true);
-    expect(changes).toEqual([]);
+  it("during a game, only frames slow for long are told; frames after a pause do not count", () => {
+    let told = 0;
+    const g = new Governor(() => told++);
+    const run = (ms: number, windows: number, continued = true) => {
+      for (let i = 0; i < WINDOW * windows; i++) g.frame(ms, continued);
+    };
+    run(16.7, 5);
+    // Long gaps after a pause (the board idle) are not slow frames.
+    run(800, 5, false);
+    expect(told).toBe(0);
+    // One busy moment, then the usual pace, again and again: nothing changes.
+    for (let i = 0; i < 4; i++) {
+      run(SLOW_MS + 10, SLOW_WINDOWS - 1);
+      run(16.7, 1);
+    }
+    expect(told).toBe(0);
+    run(SLOW_MS + 10, SLOW_WINDOWS);
+    expect(told).toBe(1);
+  });
+
+  it("a few slow frames among fast ones (a texture uploaded) do not count", () => {
+    let told = 0;
+    const g = new Governor(() => told++);
+    for (let i = 0; i < WINDOW * 6; i++) g.frame(i % 5 === 0 ? 60 : 16, true);
+    expect(told).toBe(0);
+  });
+
+  it("a slow board gives up pixels, down to the screen's own", () => {
+    expect([softer(1.5), softer(1.25), softer(1)]).toEqual([1.25, 1, null]);
+    expect(softer(1.1)).toBe(1);
   });
 });

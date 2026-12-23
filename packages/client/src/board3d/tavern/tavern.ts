@@ -10,6 +10,7 @@
 import { type BufferGeometry, Color, type DirectionalLight, Group, Mesh, type Object3D, Vector3 } from "three";
 import { Joinery } from "../common/kit";
 import { createNoise } from "../common/noise";
+import { Retired } from "../common/retired";
 import type { Diorama, DioramaContext, Places } from "../diorama";
 import type { Quality } from "../quality";
 import { Candles } from "./candles";
@@ -112,12 +113,13 @@ export function createTavern(ctx: DioramaContext): Diorama {
   let places: Places | null = null;
   let plan: TavernPlan | null = null;
   let parts: Part[] = [];
+  const retired = new Retired();
   let breath: ((time: number) => void) | null = null;
   let trick: Trick | null = null;
 
   const clear = () => {
     group.clear();
-    for (const p of parts) p.dispose();
+    retired.add(parts);
     parts = [];
     room.lamps.clear();
     shadows.dispose();
@@ -137,7 +139,6 @@ export function createTavern(ctx: DioramaContext): Diorama {
     u.uUnit.value = 1 / p.unit;
     u.uTable.value.set(p.table.x0, p.table.z0, p.table.x1, p.table.z1);
     u.uLevels.value.set(TOP, FLOOR);
-    eye.value.copy(ctx.camera.position).divideScalar(p.unit);
     ctx.key.position.copy(MOON_DIR).multiplyScalar(30 * p.unit);
     fitShadows(ctx.key, p);
 
@@ -260,6 +261,8 @@ export function createTavern(ctx: DioramaContext): Diorama {
     if (!plan) return;
     const time = Number.isNaN(pinned) ? now : pinned;
     u.uTime.value = time;
+    // The camera moves when the window changes size.
+    eye.value.copy(ctx.camera.position).divideScalar(plan.unit);
     cheer.value = temper.now.cheer;
     if (trick) trick.burst = temper.now.burst;
     breath?.(time);
@@ -283,6 +286,7 @@ export function createTavern(ctx: DioramaContext): Diorama {
     },
     update(dt: number, time: number) {
       clock = time;
+      retired.step();
       temper.step(dt);
       step(time);
     },
@@ -301,6 +305,7 @@ export function createTavern(ctx: DioramaContext): Diorama {
     },
     dispose() {
       clear();
+      retired.dispose();
       paintwork.dispose();
       alive.dispose();
       room.dispose();

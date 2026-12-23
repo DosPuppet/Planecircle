@@ -97,7 +97,8 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 ## PLAN-X: not done (2026-10-21)
 
 - The shrine seen whole: the play camera shows only its corners and edges (the moon and the bay beyond the far edge are off screen, seen only in the water's reflection); an opening flyover at a game's start, the HUD hidden for a few seconds, would show it.
-- Medium's 30 frames a second and Low's 20 come from a timer, which the governor does not judge: a device too slow for Medium stays there until its moves are judged slow (the player can choose Low), one too slow for Low is kept busy.
+- Medium's 30 frames a second and Low's 20 come from a timer, which the governor does not judge during a game (Medium is tried at full pace behind the loading screen since 2026-12-23); a device too slow for Low is kept busy.
+- A phone turned upright during a game goes to the DOM board, and loads the 3D board again when it is turned back: keeping the scene alive meanwhile would spare it.
 - Seasons of the northern hemisphere only; no ambient sounds (water lapping, cicadas, wind chimes).
 
 ## PLAN-Y: not done (2026-10-22)
@@ -106,7 +107,7 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 
 ## PLAN-Z: not done (2026-12-21)
 
-- The blocks the user saw in the old mist with the AMD chipset were not reproduced there (headless Chrome on Windows, old and new versions smooth): to confirm in their own browser that they are gone. High takes 11 to 14 ms a frame on that chipset at 1920×1080, by the machine's state (less than before the rebuild): little margin for 60 frames a second, none on a larger screen ("Auto" steps down by itself).
+- The blocks the user saw in the old mist with the AMD chipset were not reproduced there (headless Chrome on Windows, old and new versions smooth): to confirm in their own browser that they are gone. High takes 11 to 14 ms a frame on that chipset at 1920×1080, by the machine's state (less than before the rebuild): little margin for 60 frames a second, none on a larger screen ("Auto" tries it behind the loading screen and steps down by itself).
 - The shrine's HDRI (1.6 MB) is still downloaded although the scene bakes its own sky: the arena's loader asks for one.
 - Held back for their cost: the mirror of the scenery in Medium (High only), the moon's shadows in Medium (High only).
 - On a phone held upright (the DOM board plays there today), the screen's sides cut the torii and the pagoda.

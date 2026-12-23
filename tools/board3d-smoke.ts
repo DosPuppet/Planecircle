@@ -44,6 +44,7 @@ type DevWindow = {
     quality(): string;
     particles(): number;
     renders(): number;
+    builds(): number;
   };
 };
 
@@ -395,6 +396,61 @@ for (const diorama of ["tavern", "shrine", "neon"].filter((id) => existsSync(`da
     `the ${diorama} in Low: its clock stopped with the drawing`,
     { ...woken, from: still.clock },
   );
+  // During the game, nothing brings the loading screen back or builds the arena again but another quality: not the HUD
+  // changing height (a target to choose, a second line of commander chips), nor the window resized (the arena stays as it
+  // is, the camera moves); a window of quite another shape builds it again, without the loading screen.
+  await sp.evaluate(() => {
+    const w = window as unknown as { __loads: number };
+    w.__loads = 0;
+    new MutationObserver(() => {
+      if (document.querySelector(".board3d-loading")) w.__loads++;
+    }).observe(document.body, { childList: true, subtree: true });
+    const style = document.createElement("style");
+    style.id = "taller";
+    document.head.append(style);
+  });
+  const since = await sp.evaluate(() => (window as unknown as DevWindow).__board3d?.builds() ?? 0);
+  const rebuilt = async (act: () => Promise<unknown>, wait = 1500) => {
+    await act();
+    await sp.waitForTimeout(wait);
+    return sp.evaluate((from) => {
+      const w = window as unknown as DevWindow & { __loads: number };
+      return { builds: (w.__board3d?.builds() ?? 0) - from, loads: w.__loads };
+    }, since);
+  };
+  const taller = (css: string) =>
+    sp.evaluate((text) => {
+      (document.getElementById("taller") as HTMLStyleElement).textContent = text;
+    }, css);
+  const hud = await rebuilt(async () => {
+    const strip = ".board3d .center-strip { min-height: 76px !important; }";
+    const bars = ".board3d .opp-bars { min-height: 150px !important; }";
+    for (const css of [strip, "", bars, ""]) {
+      await taller(css);
+      await sp.waitForTimeout(500);
+    }
+  });
+  check(hud.builds === 0 && hud.loads === 0, `the ${diorama}: the HUD changing height does not build it again`, hud);
+  const resized = await rebuilt(async () => {
+    for (const [width, height] of [
+      [1200, 700],
+      [1400, 760],
+    ] as const) {
+      await sp.setViewportSize({ width, height });
+      await sp.waitForTimeout(500);
+    }
+  });
+  check(resized.builds === 0 && resized.loads === 0, `the ${diorama}: a window resized keeps it as it is built`, resized);
+  await aligned(sp, `the ${diorama}, its window resized`);
+  await sp.screenshot({ path: `${OUT}/5b-${diorama}-resized.png`, timeout: 120_000 });
+  const reshaped = await rebuilt(() => sp.setViewportSize({ width: 900, height: 760 }), 4000);
+  check(
+    reshaped.builds === 1 && reshaped.loads === 0,
+    `the ${diorama}: a window of another shape builds it again, without the loading screen`,
+    reshaped,
+  );
+  await aligned(sp, `the ${diorama}, laid out again`);
+  await sp.setViewportSize({ width: 1280, height: 720 });
   const lively = await sp.evaluate(async () => {
     const w = window as unknown as DevWindow;
     w.__mtgx.getState().setQuality3d("medium");
