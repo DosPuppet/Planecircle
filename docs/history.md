@@ -498,3 +498,13 @@ The user saw the page "refresh as if it changed resolution" and the table load a
 - **Automatic quality:** each game started in High and stepped down in the middle of it, which changed the resolution and built the arena again. It is now settled behind the loading screen, and remembered for the next games.
 - **Resizing:** the arena stays as it is built and the camera moves. A window of quite another shape still has it built again, without the loading screen: the shaders are kept, 0.1 to 0.4 s instead of 1.5 to 3. The camera's framing, worked out in closed form, takes 1 to 2 ms instead of 80 or more.
 - **Tests:** `camera.test.ts`, `quality.test.ts`, `retired.test.ts`; `board3d-smoke` grows the HUD and resizes the window in each arena and counts what is built.
+
+## 27. PLAN-AC: the effects of the 3D board (2026-12-29)
+
+With its three arenas rebuilt, the 3D board still had the effects of its first version: thin rings, a few dots, cards that slid. The user asked for all of them to be reviewed. Plan and figures: `docs/plans/PLAN-AC.md`; conventions: `docs/ui.md` ("Effects").
+
+- **Cards:** a permanent flies from the stack and lands with its weight, attackers rear up, fighters lunge at what they strike, what is hit reels, a dead card burns where it lay before it shows in its graveyard, a transformation turns the card over.
+- **Magic:** each color has its matter (light, water, shadow, fire, vines, lightning), from the circle of a spell to the mark of its blow; lands send their mana to the spell, its magic flies from the stack to its targets. Effects for what had none: exile, return to a hand, life lost, counterspells, Equipment, poison, a card drawn or discarded, the end of the game.
+- **Timing:** sounds and numbers wait for the card to land and for the blow to strike (`board/beats.ts`).
+- **Sounds** (asked for right after): on the 3D board they come from the same list as the pictures (`audio/fxSounds.ts`), so with the same matter, strength, length and side: fire that roars, water, leaves, a bolt that crosses from left to right, cards that fall by their weight, burn, shatter; each arena has its acoustics. Synthesized, no file added. Recorded in a real game: within 40 ms of their picture. That recording showed the effects playing up to 0.1 s early at rest (a clock left at the last picture): fixed.
+- **Cost:** 0.3 to 2.4 ms a picture on the AMD Radeon 780M under a storm of effects, 0.5 to 1.5 on the RTX 4080; three draw calls, no shader compiled during a game. No rules change.

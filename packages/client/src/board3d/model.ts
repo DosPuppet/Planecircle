@@ -6,7 +6,7 @@ import { type GameView, HIDDEN_CARD_ID, type ObjectView } from "@mtgx/engine";
 import { type BattlefieldFit, battlefieldModel, fitBattlefield, PERM_RATIO } from "../board/layout";
 import { type Placed, placeBattlefield } from "./placement";
 import type { CardPose } from "./project";
-import { PX, type Table, toWorld } from "./seats";
+import { PX, type Rect, type Seat, type Table, toWorld } from "./seats";
 
 /** Height between two cards stacked in a zone (world units): enough to never flicker, too small to see. */
 export const STACK_STEP = 0.004;
@@ -70,6 +70,25 @@ export function tableNodes(
 export const PILE_STEP = 0.004;
 export const PILE_MAX = 60;
 
+/** The piles of a seat, from its own edge towards the middle of the table. */
+export const PILES = ["library", "graveyard", "exile"] as const;
+
+/** The size of a seat's piles and the gap between them (table pixels). */
+function pileSize(r: Rect): { w: number; h: number; gap: number } {
+  const gap = r.w * 0.1;
+  const h = Math.min(r.w * 0.78 * PERM_RATIO, (r.h - 4 * gap) / 3);
+  return { w: h / PERM_RATIO, h, gap };
+}
+
+/** Where a pile lies on the table (world units), empty or not. */
+export function pilePlace(table: Table, seat: Seat, kind: (typeof PILES)[number]): { x: number; z: number } {
+  const r = seat.piles;
+  const { h, gap } = pileSize(r);
+  // From the seat's own edge towards the middle of the table: yours from the bottom, an opponent's from the top.
+  const fromEdge = gap + PILES.indexOf(kind) * (h + gap) + h / 2;
+  return toWorld(table, r.x + r.w / 2, seat.mine ? r.y + r.h - fromEdge : r.y + fromEdge);
+}
+
 /**
  * The piles of every seat, in its column on the left: library (backs), graveyard and exile (their last card face up).
  * Your library is nearest to you; an opponent's, nearest to them. A pile keyed by its top card's uid: a card put into a
@@ -82,22 +101,16 @@ export function pileNodes(view: Pick<GameView, "players" | "exile" | "exiledWith
   for (const seat of table.seats) {
     const player = view.players[seat.player];
     if (!player) continue;
-    const r = seat.piles;
-    const gap = r.w * 0.1;
-    const h = Math.min(r.w * 0.78 * PERM_RATIO, (r.h - 4 * gap) / 3);
-    const w = h / PERM_RATIO;
+    const { w, h } = pileSize(seat.piles);
     const exiled = view.exile.filter((o) => o.owner === seat.player && !held.has(o.id));
-    const piles: [CardNode["kind"], ObjectView | undefined, number][] = [
+    const piles: [(typeof PILES)[number], ObjectView | undefined, number][] = [
       ["library", undefined, player.libraryCount],
       ["graveyard", player.graveyard[player.graveyard.length - 1], player.graveyard.length],
       ["exile", exiled[exiled.length - 1], exiled.length],
     ];
-    piles.forEach(([kind, top, count], i) => {
-      if (!count) return;
-      // From the seat's own edge towards the middle of the table: yours from the bottom, an opponent's from the top.
-      const fromEdge = gap + i * (h + gap) + h / 2;
-      const y = seat.mine ? r.y + r.h - fromEdge : r.y + fromEdge;
-      const at = toWorld(table, r.x + r.w / 2, y);
+    for (const [kind, top, count] of piles) {
+      if (!count) continue;
+      const at = pilePlace(table, seat, kind);
       const obj = top ?? ({ id: `${kind}:${seat.player}`, uid: `${kind}:${seat.player}`, defId: HIDDEN_CARD_ID } as ObjectView);
       nodes.push({
         uid: kind === "library" ? `library:${seat.player}` : obj.uid,
@@ -111,7 +124,7 @@ export function pileNodes(view: Pick<GameView, "players" | "exile" | "exiledWith
         kind,
         count,
       });
-    });
+    }
   }
   return nodes;
 }

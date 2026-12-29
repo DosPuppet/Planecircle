@@ -10,6 +10,47 @@
   height: 100%;
   display: block;
 }
+/* A blow, a cure, the end of the game (PLAN-AC): the edges of the screen take its color for a moment. */
+.board3d-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  opacity: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 52%, color-mix(in srgb, var(--pulse, #f00) 70%, transparent) 118%);
+}
+/* A card in the air (it arrives, it strikes): its badges wait for it at its place. */
+.bf3d .p3 {
+  transition: opacity 0.16s;
+}
+.bf3d .p3[data-away] {
+  opacity: 0;
+  transition-duration: 0.05s;
+}
+/* The numbers of the effects, larger over a deep scene; the blow itself shows on the card (no shadow of the dead). */
+.board3d .fx-number {
+  font-size: 3.4rem;
+  letter-spacing: 0;
+}
+.board3d .fx-number.damage {
+  color: #ffe9d2;
+  -webkit-text-stroke: 2px rgba(70, 0, 0, 0.95);
+  text-shadow:
+    0 0 6px #ff4a1c,
+    0 0 22px #ff2a10,
+    0 3px 6px #000;
+}
+.board3d .fx-number.heal {
+  color: #efffe2;
+  -webkit-text-stroke: 2px rgba(0, 50, 20, 0.95);
+  text-shadow:
+    0 0 6px #4dff9a,
+    0 0 22px #1fd070,
+    0 3px 6px #000;
+}
+.board3d .fx-ghost {
+  display: none;
+}
 .board3d > .opp-bars {
   position: absolute;
   top: env(safe-area-inset-top);

@@ -126,6 +126,15 @@ Per card, in `docs/approximations.md`. Cards the plans left explicitly documente
 - No ambient sound (the fire's crackle, the murmur of the hall, the bard's lute).
 - The windows, the roof and most of the chimney are off screen: the opening flyover of "PLAN-X: not done" would show them, once built.
 
+## PLAN-AC: not done (2026-12-29)
+
+- The plain table (no arena built) has no wave through the picture, and Low has neither the wave nor a bloom.
+- The sounds of the effects were balanced by measure (peak, loudness), not by ear: the ♪ panel plays each of them, their volumes are in `audio/sounds.ts`. The DOM board keeps its simpler sounds.
+- When several creatures of the same name fight, which one lunges is a guess: the damage event names the card, not the permanent. It would take an optional field in the engine's `damage` event.
+- The shrine and the neon city do not react to the game as the tavern does (`react`).
+- The DOM boards (flat and tilted) keep their own effects (`board/Effects.tsx`): not reviewed.
+- No real phone or tablet tried (an emulated 844×390 only).
+
 ## AI
 
 - Multiplayer: ISMCTS is for duels only; Commander at two uses it (kept after a 40-game measure); in 3 to 4 players the heuristic level plays. The 1.5 to 4 s per medium decision on large boards (PLAN-C C17) no longer holds: on 2026-10-09 the bench's Commander line (four precons) measured 5.7 ms on average on boards of 50 to 62 permanents, 308 ms at worst.

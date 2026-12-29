@@ -2,34 +2,77 @@
  * Sound setting: speaker (muted / on, shortcut M), volume, and a panel to listen to every sound; the music volume
  * while a 3D arena plays its track.
  */
+import { msg } from "@mtgx/engine";
 import { useState } from "react";
+import { ManaCost } from "../board/Card";
 import { Dialog } from "../Dialog";
 import { useLocalize, useT } from "../localize";
 import { useMusic } from "./music";
 import { playSound, preloadSounds, unlockAudio, useAudio } from "./sfx";
-import { SOUND_LABELS, type SoundKey } from "./sounds";
+import { SOUND_LABELS, SOUNDS, type SoundKey } from "./sounds";
+
+const KEYS = Object.keys(SOUND_LABELS) as SoundKey[];
+const ofTheBoard = (key: SoundKey) => "scene" in SOUNDS[key];
+const COLORS = [
+  ["W", msg("White")],
+  ["U", msg("Blue")],
+  ["B", msg("Black")],
+  ["R", msg("Red")],
+  ["G", msg("Green")],
+  ["C", msg("Colorless")],
+] as const;
 
 /** Every sound of the game, one button each: to set the volume, and to judge the sounds. */
 function SoundTest({ onClose }: { onClose: () => void }) {
   const t = useT();
   const loc = useLocalize();
+  // The sounds of the 3D board take the color and the strength of what is seen.
+  const [color, setColor] = useState("R");
+  const [power, setPower] = useState(0.5);
+  const button = (key: SoundKey) => (
+    <button
+      key={key}
+      type="button"
+      className="btn small"
+      onClick={() => {
+        unlockAudio();
+        playSound(key, ofTheBoard(key) ? { shape: { color, power } } : {});
+      }}
+    >
+      ♪ {loc(SOUND_LABELS[key])}
+    </button>
+  );
   return (
     <Dialog title={t("Sounds of the game")} className="wide" onClose={onClose}>
-      <div className="sound-test">
-        {(Object.keys(SOUND_LABELS) as SoundKey[]).map((key) => (
+      <div className="sound-test">{KEYS.filter((key) => !ofTheBoard(key)).map(button)}</div>
+      <h3>{t("Effects of the 3D board")}</h3>
+      <div className="sound-shape">
+        {COLORS.map(([c, name]) => (
           <button
-            key={key}
+            key={c}
             type="button"
             className="btn small"
-            onClick={() => {
-              unlockAudio();
-              playSound(key);
-            }}
+            aria-pressed={color === c}
+            aria-label={loc(name)}
+            title={loc(name)}
+            onClick={() => setColor(c)}
           >
-            ♪ {loc(SOUND_LABELS[key])}
+            <ManaCost cost={`{${c}}`} />
           </button>
         ))}
+        <label>
+          {t("Strength")}
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.05}
+            value={power}
+            onChange={(e) => setPower(Number(e.currentTarget.value))}
+          />
+        </label>
       </div>
+      <div className="sound-test">{KEYS.filter(ofTheBoard).map(button)}</div>
       <div className="modal-actions">
         <button type="button" className="btn primary" onClick={onClose}>
           {t("Close")}

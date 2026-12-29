@@ -27,17 +27,19 @@ const BUDGET: Record<string, number> = {
   // Animated table (PLAN-V, raw WebGL), loaded on demand: a missing chunk means it was merged into the application.
   backdrop: 12 * KB,
   // 3D board (PLAN-W), loaded only when it is drawn: three.js (557 KB, 2026-10-21; 714 KB with the arena's loaders in
-  // W5: glTF, KTX2, HDR and the meshopt decoder) and the board's code (18 KB in W3, 31 KB in W5).
+  // W5: glTF, KTX2, HDR and the meshopt decoder) and the board's code (18 KB in W3, 31 KB in W5; 120 KB with the effects
+  // of PLAN-AC, 2026-12-29: their scenes and their three shaders).
   three: 780 * KB,
-  Board3D: 120 * KB,
+  Board3D: 140 * KB,
   // The dioramas, each loaded with its own arena: 102 KB the shrine, 120 KB the neon city after its rebuild (PLAN-AA,
   // 2026-12-22), 113 KB the tavern (PLAN-AB, the same day). What they share (the image chain, the lamps, the noise) is
   // one more lazy chunk, 21 KB.
   shrine: 120 * KB,
   neon: 140 * KB,
   tavern: 130 * KB,
-  // Synthesized sound cues (audio/synth.ts), loaded on demand.
-  synth: 12 * KB,
+  // Synthesized sound cues (audio/synth.ts), loaded on demand. (PLAN-AC: the sounds of the 3D board's effects, 21 KB with
+  // them, computed rather than downloaded.)
+  synth: 26 * KB,
   // QR code reader (jsQR, 127 KB), loaded only by the camera scanner without a native detector (Safari).
   qrscan: 140 * KB,
 };

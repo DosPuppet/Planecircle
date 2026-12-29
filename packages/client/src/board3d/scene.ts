@@ -4,7 +4,7 @@
  * image arriving, a resize): an idle board costs nothing. A lost WebGL context calls `onLost` (back to the DOM board).
  */
 
-import type { CardFace, ObjectView } from "@mtgx/engine";
+import { type CardFace, HIDDEN_CARD_ID, type ObjectView } from "@mtgx/engine";
 import {
   ACESFilmicToneMapping,
   AdditiveBlending,
@@ -30,6 +30,7 @@ import {
   Shape,
   ShapeGeometry,
   SRGBColorSpace,
+  type Texture,
   Vector3,
   WebGLRenderer,
 } from "three";
@@ -40,14 +41,15 @@ import type { Bounds } from "./arena";
 import type { Arena } from "./assets";
 import type { Framing } from "./camera";
 import { DIORAMAS, type Diorama, type Places, seasonNow } from "./diorama";
-import type { Fx3d } from "./fxmap";
-import type { CardNode } from "./model";
+import { type Burn, burnable } from "./fx/burn";
+import { type Act, arrive, type Origin, perform, REST } from "./fx/moves";
+import { BURNS, GOES, type Host, MOST_STEP, onScreen, Stage } from "./fx/stage";
+import { comes, type Fx3d, type Spot } from "./fxmap";
+import { type CardNode, PILES, pilePlace } from "./model";
 import { Springs } from "./motion";
-import { FX_COLORS, Particles } from "./particles";
 import { type BoardPost, Post } from "./post";
 import type { CardPose } from "./project";
 import { ArenaClock, Governor, lower, nextPicture, PICTURE_MS, PRESETS, type Quality, restRate, softer, Trial } from "./quality";
-import { Runes } from "./runes";
 import { type Rect, type Table, toWorld } from "./seats";
 import { CardTextures, textureKey } from "./textures";
 
@@ -188,6 +190,38 @@ function grainTexture(): CanvasTexture {
   return t;
 }
 
+/** A card on the table: its meshes, and what it is doing (PLAN-AC). */
+interface Body {
+  uid: string;
+  group: Group;
+  face: Mesh;
+  body: Mesh;
+  rim: Mesh | null;
+  /** Its soft shadow, on the table under it. */
+  shade: Mesh;
+  /** The face it shows (`textureKey`), and the one it will once it has turned over. */
+  key: string;
+  next: { key: string; map: Texture; at: number } | null;
+  /** Its back, while it turns over. */
+  back: Mesh | null;
+  burn: Burn;
+  acts: { start: number; act: Act }[];
+  /** Not seen before then (the effects' clock): it has not come yet. */
+  hidden: number;
+  /** Where it comes from, for its arrival. */
+  origin: Origin | null;
+  kind: CardNode["kind"];
+  player: string;
+  /** It glows (its rim shows). */
+  lit: boolean;
+  /** Away from its place: its badges are hidden. */
+  away: boolean;
+  /** A ghost's place (no spring moves it any more). */
+  fixed: CardPose | null;
+}
+
+const isPile = (kind: CardNode["kind"]) => (PILES as readonly string[]).includes(kind);
+
 export class TableScene {
   private renderer: WebGLRenderer;
   private scene = new Scene();
@@ -198,6 +232,7 @@ export class TableScene {
   private mat = new MeshStandardMaterial({ roughness: 0.75, metalness: 0.05 });
   private rimMat = new MeshStandardMaterial({ roughness: 0.55, metalness: 0.25 });
   private edgeMat = new MeshStandardMaterial({ color: "#16130f", roughness: 0.8 });
+  private backMat: MeshStandardMaterial | null = null;
   private hemi = new HemisphereLight("#ffffff", "#000000", 0.55);
   private ambient = new AmbientLight("#ffffff", 0.18);
   private pool = new PointLight("#ffffff", 1, 0, 2);
@@ -209,7 +244,15 @@ export class TableScene {
   private software = drawnInSoftware(probe3d());
   private places: Places | null = null;
   private cardGroup = new Group();
-  private cards = new Map<string, { group: Group; face: Mesh; body: Mesh; rim: Mesh | null; shade: Mesh; key: string }>();
+  private cards = new Map<string, Body>();
+  /** Cards that have left the game's table but still show on it: one burning, the top of a pile until the next one comes. */
+  private ghosts = new Set<{ uid: string; body: Body; until: number }>();
+  /** The cards about to leave, and to come, with their effect (told before the cards change, `play`). */
+  private leaving = new Map<string, { start: number; life: number }>();
+  private coming = new Map<string, { start: number; fx: Fx3d }>();
+  private turning = new Map<string, number>();
+  /** Where each pile lies, empty or not ("graveyard:p1"). */
+  private piles = new Map<string, { x: number; z: number }>();
   private shadeMap = shadeTexture();
   private geometries = new Map<number, ReturnType<typeof cardGeometries>>();
   private springs: Springs;
@@ -248,13 +291,16 @@ export class TableScene {
   renders = 0;
   /** Times the arena was laid out, that is built (dev checks: a resize keeps it). */
   builds = 0;
-  /** Effects (W7): particles, the effects waiting for their time, the light of a turn's sweep. */
-  private particles = new Particles();
-  private runes = new Runes();
-  private fxQueue: { at: number; fx: Fx3d; where?: Vector3 }[] = [];
-  private seats = new Map<string, { x: number; z: number; w: number; mine: boolean }>();
-  private sweepLight = new PointLight("#ffd9a0", 0, 0, 2);
-  private sweep: { start: number; from: number; to: number; z: number } | null = null;
+  /** Effects (W7, PLAN-AC): what they are drawn with, and the cards' part in them. */
+  private stage: Stage;
+  private seats = new Map<string, { x: number; z: number; w: number; h: number; mine: boolean }>();
+  private shaken = false;
+  /** What the DOM does with the effects: the board's layers thrown with the view, the edges of the screen, badges hidden. */
+  onShake: (x: number, y: number) => void = () => {};
+  onPulse: (color: string, strength: number) => void = () => {};
+  onAway: (uid: string, away: boolean) => void = () => {};
+  /** Where a spell of the stack lies over the table (the DOM's place, projected). */
+  stackAt: (uid: string) => { x: number; z: number } | undefined = () => undefined;
   private speed: number;
   /** Animated until then (ms, performance clock): the DOM hand's own springs. */
   private liveUntil = 0;
@@ -277,6 +323,7 @@ export class TableScene {
   ) {
     this.springs = new Springs(speed);
     this.speed = speed;
+    this.stage = new Stage(this.host, speed);
     this.handFace = new ShapeGeometry(roundedRect(1, CARD_RATIO, 0.045), 6);
     cardUvs(this.handFace, CARD_RATIO);
     this.renderer = new WebGLRenderer({ canvas, antialias: true, powerPreference: "high-performance" });
@@ -292,7 +339,7 @@ export class TableScene {
     ground.rotateX(-Math.PI / 2);
     ground.position.y = -0.02;
     this.ground.userData.size = 80;
-    this.scene.add(ground, this.tableGroup, this.cardGroup, this.particles.mesh, this.runes.group, this.sweepLight);
+    this.scene.add(ground, this.tableGroup, this.cardGroup, this.stage.group);
     this.handScene.add(this.handGroup);
     // Light: a key light from the viewer's left, a soft fill from the sky, a pool of the texture's light over the middle.
     this.key.position.set(-6, 14, 9);
@@ -359,7 +406,12 @@ export class TableScene {
 
   /** Particles alive (dev checks). */
   get particlesAlive(): number {
-    return this.particles.count;
+    return this.stage.count;
+  }
+
+  /** Cards of the table not drawn (dev checks): at rest, none. */
+  get unseen(): number {
+    return [...this.cards.values()].filter((c) => !c.group.visible || c.burn.gone.value > 0).length + this.ghosts.size;
   }
 
   /** A quality chosen in the Graphics setting: a level by hand (it stays), or automatic from `level`. */
@@ -466,6 +518,7 @@ export class TableScene {
         light.shadow.map = null;
       }
     this.onQuality(q);
+    this.stage.setQuality(q);
     this.diorama?.setQuality(q);
     this.post?.dispose();
     this.post = p.bloom ? (this.diorama?.post?.(p.samples) ?? new Post(this.renderer, this.scene, this.camera, p.samples)) : null;
@@ -530,26 +583,43 @@ export class TableScene {
     const dt = Math.min(0.05, ms / 1000);
     this.last = now;
     const moving = this.springs.step(dt);
-    for (const [uid, card] of this.cards) {
-      const p = this.springs.pose(uid);
+    // Effects go by the real time (a slow device must not make them last longer), within reason.
+    const effects = this.runEffects(ms / 1000);
+    let acting = false;
+    for (const card of this.bodies()) {
+      const p = card.fixed ?? this.springs.pose(card.uid);
       if (p) this.place(card, p);
+      acting ||= card.acts.length > 0;
     }
     // A card in flight moves its shadow; still, the shadow map stays as it is.
-    if (moving) this.renderer.shadowMap.needsUpdate = true;
-    // Particles go by the real time (a slow device must not make them last longer), within reason.
-    const effects = this.runEffects(now, Math.min(0.25, ms / 1000));
+    if (moving || acting) this.renderer.shadowMap.needsUpdate = true;
     this.syncHand();
+    this.sway();
     const step = this.arenaClock.tick(now, this.ambientFps() > 0, dt);
     this.diorama?.update(step, this.arenaClock.time);
     this.renders++;
     if (this.post) this.post.render();
     else this.renderer.render(this.scene, this.camera);
     if (this.hand.size) {
+      // (The hand keeps still when the table shakes: its cards lie under the DOM's.)
+      if (this.camera.view?.enabled) this.camera.clearViewOffset();
       this.renderer.autoClear = false;
       this.renderer.render(this.handScene, this.camera);
       this.renderer.autoClear = true;
     }
     return moving || effects;
+  }
+
+  /** The view thrown by a blow, the canvas and what the DOM lays over it alike; the picture bent around the blow. */
+  private sway(): void {
+    const { w, h } = this.viewport;
+    const now = this.stage.now;
+    const o = this.stage.lens.offset(now);
+    if (o) this.camera.setViewOffset(w, h, -o.x * h, -o.y * h, w, h);
+    else if (this.camera.view?.enabled) this.camera.clearViewOffset();
+    if (o || this.shaken) this.onShake(o ? o.x * h : 0, o ? o.y * h : 0);
+    this.shaken = o !== null;
+    this.post?.bend?.(this.stage.lens.waves(now));
   }
 
   /** Pictures a second between two moves: the arena's life, none on the plain table. */
@@ -559,188 +629,187 @@ export class TableScene {
   }
 
   /**
-   * The effects (W7), each at its time, on its card (its current place) or its player's side (the seat's middle):
-   * particles, a jolt, a light sweeping the table. True while one is still going.
+   * The effects (W7, PLAN-AC), each at its time (`fx/stage.ts`). Called before the cards change: those that leave are noted
+   * (they burn, or rise, where they still lie), and those that come (they fly in).
    */
   play(list: Fx3d[]): void {
     // Reduced motion: no effect (the DOM's numbers stay).
-    if (this.speed === Number.POSITIVE_INFINITY) return;
-    const now = performance.now();
-    for (const fx of list) {
-      // A card that is leaving (a creature dying, one hit and destroyed) is found now, where it still lies.
-      const p = fx.uid ? this.springs.pose(fx.uid) : undefined;
-      const where = p ? new Vector3(p.x, p.y + 0.05, p.z) : undefined;
-      this.fxQueue.push({ at: now + (fx.delay * 1000) / this.speed, fx, where });
+    if (this.speed === Number.POSITIVE_INFINITY || !list.length) return;
+    // (The effects' clock stands where the last picture left it: a while ago, at rest.)
+    const behind = Math.min(MOST_STEP, Math.max(0, performance.now() - this.last) / 1000);
+    const now = this.stage.now + behind * this.speed;
+    // A card gone and back in the same moment only comes back.
+    const back = new Set(list.filter(comes).map((fx) => fx.uid));
+    const kept = list.filter((fx) => fx.kind !== "depart" || !back.has(fx.uid));
+    for (const fx of kept) {
+      if (!fx.uid) continue;
+      const start = now + fx.delay * this.speed;
+      if (fx.kind === "embers" || fx.kind === "depart")
+        this.leaving.set(fx.uid, { start, life: fx.kind === "embers" ? BURNS : GOES });
+      else if (fx.kind === "flip") this.turning.set(fx.uid, start);
+      else if (comes(fx)) this.coming.set(fx.uid, { start, fx });
     }
+    this.stage.play(kept, behind);
     this.requestRender();
   }
 
-  private runEffects(now: number, dt: number): boolean {
-    const due = this.fxQueue.filter((q) => q.at <= now);
-    this.fxQueue = this.fxQueue.filter((q) => q.at > now);
-    // A card that has just come (a permanent entering, a token) is on the table a frame or two after its update: its
-    // effect waits for it a little.
+  /** The side of a place, for its sound: from -1 (left) to 1 (right), never quite in one ear. */
+  side(spot: Spot): number {
+    return this.stage.side(spot) * 0.75;
+  }
+
+  private runEffects(dt: number): boolean {
     // (An arena that stays still takes no notice: nothing would be drawn once the effect is over, and arms stay up.)
     const notice = this.ambientFps() > 0;
-    for (const q of due)
-      if (this.emit(q.fx, q.where)) {
-        if (notice) this.diorama?.react?.(q.fx);
-      } else if (now - q.at < 600) this.fxQueue.push(q);
-    let sweeping = false;
-    if (this.sweep) {
-      const t = (now - this.sweep.start) / (1100 / this.speed);
-      if (t >= 1) {
-        this.sweep = null;
-        this.sweepLight.intensity = 0;
-      } else {
-        sweeping = true;
-        this.sweepLight.position.set(this.sweep.from + (this.sweep.to - this.sweep.from) * t, 1.4, this.sweep.z);
-        this.sweepLight.intensity = 9 * Math.sin(Math.PI * t);
+    const playing = this.stage.step(dt, (fx) => {
+      if (notice) this.diorama?.react?.(fx);
+    });
+    const now = this.stage.now;
+    for (const [uid, l] of this.leaving) if (now > l.start + l.life + 0.5) this.leaving.delete(uid);
+    for (const [uid, c] of this.coming) if (now > c.start + 2) this.coming.delete(uid);
+    for (const [uid, start] of this.turning) if (now > start + 2) this.turning.delete(uid);
+    // The cards that burnt, and the tops of piles kept until then.
+    for (const g of this.ghosts)
+      if (now >= g.until) {
+        this.remove(g.body);
+        this.ghosts.delete(g);
       }
+    let acting = this.ghosts.size > 0;
+    for (const body of this.bodies()) {
+      if (body.acts.length) body.acts = body.acts.filter((a) => now < a.start + a.act.life);
+      if (body.acts.length || body.hidden > now) acting = true;
     }
-    const runes = this.runes.step(dt);
-    return this.particles.step(dt) || runes || this.fxQueue.length > 0 || sweeping;
+    if (!playing && !acting && !this.leaving.size && !this.coming.size && !this.turning.size) {
+      this.stage.rewind();
+      // (A time already past would be one to come on a clock back to 0: the card would never be seen again.)
+      for (const body of this.bodies()) body.hidden = 0;
+    }
+    return playing || acting;
   }
 
-  /**
-   * One effect: where it happens (the card now, else its place when it was asked, else its player's side). False when
-   * that place is not known yet (a card not on the table yet).
-   */
-  private emit(fx: Fx3d, asked?: Vector3): boolean {
-    // A card arriving (a summoning, a token, a land) at its place on the table; any other where it is now.
-    const arriving = fx.kind === "spawn" || fx.kind === "dust" || fx.rune === "summon";
-    const pose = fx.uid ? (arriving ? this.springs.target(fx.uid) : this.springs.pose(fx.uid)) : undefined;
-    const card = asked ?? (pose ? new Vector3(pose.x, pose.y + 0.05, pose.z) : undefined);
-    const seat = fx.player ? this.seats.get(fx.player) : undefined;
-    const side = seat ? new Vector3(seat.x, 0.1, seat.z) : undefined;
-    const colors = (keys: string[]) => keys.map((k) => FX_COLORS[k] ?? (FX_COLORS.C as Color));
-    const amount = Math.min(10, fx.amount ?? 1);
-    switch (fx.kind) {
-      case "burst":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 24 + amount * 6,
-          colors: colors(["damage", "R", "clash"]),
-          speed: [1.5, 3.5],
-          up: 0.55,
-          life: [0.35, 0.7],
-          size: [0.1, 0.24],
-          gravity: 6,
-        });
-        if (fx.uid) this.springs.kick(fx.uid, 0.12 + 0.02 * amount);
-        return true;
-      case "heal":
-        if (!side) return false;
-        this.particles.emit({
-          at: side,
-          count: 30 + amount * 4,
-          colors: colors(["heal", "G"]),
-          speed: [0.2, 0.6],
-          up: 0.95,
-          life: [0.9, 1.5],
-          size: [0.1, 0.2],
-          gravity: -1.2,
-          ring: Math.min(2.5, (seat?.w ?? 4) * 0.15),
-        });
-        return true;
-      case "embers":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 50,
-          colors: colors(["embers", "R"]),
-          speed: [0.4, 1.4],
-          up: 0.8,
-          life: [0.8, 1.4],
-          size: [0.08, 0.18],
-          gravity: -1,
-        });
-        return true;
-      case "rune": {
-        // The colors of the magic mixed into the circle's (and its light's) color.
-        const mix = new Color(0, 0, 0);
-        for (const c of colors(fx.colors ?? ["C"])) mix.add(c);
-        mix.multiplyScalar(1 / Math.max(1, fx.colors?.length ?? 1));
-        const w = pose ? Math.max(pose.w, pose.h) : 1.2;
-        if (fx.rune === "spell" && side) this.runes.cast(side, mix, 1.7, 1.9 / this.speed);
-        else if (fx.rune === "summon" && card) this.runes.cast(card, mix, w * 0.85, 1.6 / this.speed);
-        else if (fx.rune === "ability" && card) this.runes.cast(card, mix, w * 0.6, 1.1 / this.speed, 0.7);
-        else return false;
-        return true;
-      }
-      case "spawn":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 36,
-          colors: colors(fx.colors ?? ["C"]),
-          speed: [1, 1.6],
-          up: 0.2,
-          life: [0.4, 0.7],
-          size: [0.1, 0.2],
-          gravity: 0,
-          ring: 0.6,
-        });
-        return true;
-      case "dust":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 26,
-          colors: colors(["dust"]),
-          speed: [0.6, 1.2],
-          up: 0.15,
-          life: [0.4, 0.8],
-          size: [0.15, 0.3],
-          gravity: 0.5,
-          ring: 0.4,
-        });
-        return true;
-      case "clash":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 40,
-          colors: colors(["clash", "W"]),
-          speed: [2, 4],
-          up: 0.4,
-          life: [0.25, 0.5],
-          size: [0.06, 0.14],
-          gravity: 4,
-        });
-        return true;
-      case "sparkle":
-        if (!card) return false;
-        this.particles.emit({
-          at: card,
-          count: 14 + amount * 6,
-          colors: colors(["counters", "G"]),
-          speed: [0.3, 0.8],
-          up: 0.9,
-          life: [0.6, 1],
-          size: [0.08, 0.16],
-          gravity: -0.5,
-        });
-        return true;
-      case "sweep":
-        if (!seat) return false;
-        // From the side the player sits on, across their half of the table.
-        this.sweepLight.color.set(seat.mine ? "#ffd9a0" : "#ffb0a0");
-        this.sweep = { start: performance.now(), from: seat.x - seat.w / 2, to: seat.x + seat.w / 2, z: seat.z };
-        return true;
-    }
+  private *bodies(): Generator<Body> {
+    yield* this.cards.values();
+    for (const g of this.ghosts) yield g.body;
   }
 
-  private place(card: { group: Group; shade: Mesh }, p: CardPose) {
-    card.group.position.set(p.x, p.y, p.z);
-    card.group.rotation.y = (-p.rot * Math.PI) / 180;
-    card.group.scale.set(p.w, 1, p.w);
+  /** A card as it is on the table: the one still burning there first, not the one already in its graveyard. */
+  private bodyOf(uid: string): Body | undefined {
+    for (const g of this.ghosts) if (g.uid === uid) return g.body;
+    return this.cards.get(uid);
+  }
+
+  /** What the effects play with (`fx/stage.ts`). */
+  private host: Host = {
+    card: (uid) => {
+      const body = this.bodyOf(uid);
+      // A card arriving: its place on the table, not where it flies from.
+      const pose = body && (body.fixed ?? this.springs.target(uid));
+      return body && pose && { pose, burn: body.burn };
+    },
+    now: (uid) => {
+      const at = this.bodyOf(uid)?.group.position;
+      return at && { x: at.x, y: at.y, z: at.z };
+    },
+    act: (uid, act, delay = 0) => {
+      const body = this.bodyOf(uid);
+      if (!body) return;
+      body.acts.push({ start: this.stage.now + delay, act });
+      body.hidden = 0;
+    },
+    arrive: (uid, time, how, weight) => {
+      const body = this.bodyOf(uid);
+      if (!body) return;
+      const k = this.stage.unit.value;
+      const { x, y, z, ...held } = body.origin ?? { x: 0, y: k, z: 0 };
+      body.acts.push({ start: this.stage.now, act: arrive({ x: x / k, y: y / k, z: z / k, ...held }, time, how, weight) });
+      body.origin = null;
+      body.hidden = 0;
+    },
+    turn: (uid, delay) => {
+      const body = this.bodyOf(uid);
+      if (body?.next) body.next.at = this.stage.now + delay;
+      if (body && !body.back) {
+        body.back = new Mesh(body.face.geometry, this.backMaterial());
+        body.back.rotation.z = Math.PI;
+        body.back.position.y = -CARD_THICKNESS - 0.004;
+        body.group.add(body.back);
+      }
+    },
+    seat: (player) => this.seats.get(player),
+    pile: (player, kind) => {
+      const at = this.piles.get(`${kind}:${player}`);
+      return at && { x: at.x, y: 0.1, z: at.z };
+    },
+    stack: (uid) => this.stackAt(uid),
+    screen: (p) => onScreen(p, this.camera),
+    pulse: (color, strength) => this.onPulse(color, strength),
+  };
+
+  /** The card's mesh where its spring and its acts put it; its soft shadow stays on the table under it. */
+  private place(card: Body, p: CardPose) {
+    const now = this.stage.now;
+    const o = card.acts.length ? (perform(card.acts, now) ?? REST) : REST;
+    card.group.visible = card.hidden <= now;
+    card.shade.visible = card.group.visible;
+    // (Acts are told in the effects' units.)
+    const k = this.stage.unit.value;
+    const x = p.x + o.x * k;
+    const y = p.y + o.y * k;
+    const z = p.z + o.z * k;
+    const turn = (-p.rot * Math.PI) / 180 - o.yaw;
+    const w = p.w * o.scale;
+    card.group.position.set(x, y, z);
+    card.group.rotation.set(o.pitch, turn, -o.roll, "XZY");
+    card.group.scale.set(w, 1, w);
     // Its shadow on the table, cast away from the fire (on the left): wider and fainter as the card rises.
-    const lift = Math.max(0, p.y);
-    card.shade.position.set((0.05 + lift * 0.35) / p.w, 0.0006 - p.y, (lift * 0.15) / p.w);
-    card.shade.scale.setScalar(1 + lift * 0.35);
-    (card.shade.material as MeshBasicMaterial).opacity = 0.5 * Math.max(0, 1 - lift / 3);
+    const lift = Math.max(0, y);
+    card.shade.position.set(x + 0.05 + lift * 0.35, 0.0006, z + lift * 0.15);
+    card.shade.rotation.y = turn;
+    card.shade.scale.setScalar(w * (1 + lift * 0.35));
+    const gone = card.burn.gone.value;
+    (card.shade.material as MeshBasicMaterial).opacity = 0.5 * Math.max(0, 1 - lift / 3) * (1 - gone);
+    // A card that burns: its face alone (its thin edge goes first, then its cast shadow).
+    card.body.visible = gone === 0;
+    card.face.castShadow = gone < 0.4;
+    if (card.rim) card.rim.visible = card.lit && gone === 0;
+    if (card.back && !card.acts.length) {
+      card.group.remove(card.back);
+      card.back = null;
+    }
+    // Its new face, once it has turned over.
+    if (card.next && now >= card.next.at) {
+      this.dress(card, card.next.key, card.next.map);
+      card.next = null;
+    }
+    const away = Math.abs(o.x) + Math.abs(o.y) + Math.abs(o.z) > 0.1 || !card.group.visible;
+    if (away !== card.away) {
+      card.away = away;
+      this.onAway(card.uid, away);
+    }
+  }
+
+  /** The back of the cards that turn over: the same material as their faces, so as not to compile another. */
+  private backMaterial(): MeshStandardMaterial {
+    if (!this.backMat) {
+      this.backMat = new MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+      burnable(this.backMat, this.stage.noise);
+      this.diorama?.dressCard?.(this.backMat);
+      this.backMat.map = this.textures.get({ defId: HIDDEN_CARD_ID } as CardFace, undefined, "en", new Set());
+    }
+    return this.backMat;
+  }
+
+  private dress(card: Body, key: string, map: Texture): void {
+    const material = card.face.material as MeshStandardMaterial;
+    material.map = map;
+    material.needsUpdate = true;
+    card.key = key;
+  }
+
+  private remove(body: Body): void {
+    this.cardGroup.remove(body.group, body.shade);
+    (body.face.material as MeshStandardMaterial).dispose();
+    (body.shade.material as MeshBasicMaterial).dispose();
   }
 
   get webgl(): WebGLRenderer {
@@ -797,16 +866,22 @@ export class TableScene {
       return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, w: b.x - a.x, h: b.z - a.z };
     };
     this.seats.clear();
+    this.piles.clear();
+    for (const seat of table.seats)
+      for (const kind of PILES) this.piles.set(`${kind}:${seat.player}`, pilePlace(table, seat, kind));
     const bounds = (b: ReturnType<typeof box>): Bounds => ({
       x0: b.x - b.w / 2,
       x1: b.x + b.w / 2,
       z0: b.z - b.h / 2,
       z1: b.z + b.h / 2,
     });
+    // The effects are as large as the cards, which a small table shrinks.
+    const own = table.seats.find((s) => s.mine) ?? table.seats[0];
+    if (own) this.stage.unit.value = Math.min(1, Math.max(0.25, box(own.zone, 6).h / 4));
     const mats: Bounds[] = [];
     for (const seat of table.seats) {
       const z = box(seat.zone, 6);
-      this.seats.set(seat.player, { x: z.x, z: z.z, w: z.w, mine: seat.mine });
+      this.seats.set(seat.player, { x: z.x, z: z.z, w: z.w, h: z.h, mine: seat.mine });
       if (z.w <= 0 || z.h <= 0) continue;
       const mat = new Mesh(new ExtrudeGeometry(roundedRect(z.w, z.h, 0.18), { depth: 0.015, bevelEnabled: false }), this.mat);
       mat.rotateX(-Math.PI / 2);
@@ -891,6 +966,8 @@ export class TableScene {
     if (this.diorama.ownMats) for (const child of this.tableGroup.children) if (child.userData.mat) child.visible = false;
     for (const card of this.cards.values()) this.diorama.dressCard?.(card.face.material as MeshStandardMaterial);
     this.diorama.dressCard?.(this.edgeMat);
+    this.backMat?.dispose();
+    this.backMat = null;
     this.layOut();
     this.applyQuality(this.level);
   }
@@ -918,63 +995,152 @@ export class TableScene {
    */
   setCards(nodes: CardNode[], lang: Lang, start: (uid: string, target: CardPose) => CardPose | undefined): void {
     const pinned = new Set(nodes.map((n) => textureKey(n.obj, n.obj, lang)));
+    const now = this.stage.now;
+    this.release(nodes);
+    const placed = new Set<string>();
     for (const n of nodes) {
       const key = textureKey(n.obj, n.obj, lang);
+      const coming = this.coming.get(n.uid);
       let card = this.cards.get(n.uid);
       if (!card) {
-        const g = this.geometry(n.pose.h / n.pose.w);
-        const material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
-        this.diorama?.dressCard?.(material);
-        const face = new Mesh(g.face, material);
-        const body = new Mesh(g.body, this.edgeMat);
-        face.castShadow = true;
-        face.receiveShadow = true;
-        body.castShadow = true;
-        const shadeMaterial = new MeshBasicMaterial({ map: this.shadeMap, transparent: true, depthWrite: false, opacity: 0.5 });
-        shadeMaterial.toneMapped = false;
-        const shade = new Mesh(g.shade, shadeMaterial);
-        shade.renderOrder = 1;
-        const group = new Group();
-        group.add(face, body, shade);
-        this.cardGroup.add(group);
-        card = { group, face, body, rim: null, shade, key: "" };
+        card = this.body(n);
         this.cards.set(n.uid, card);
-      }
+        const burning = [...this.ghosts].find((g) => g.uid === n.uid);
+        // In its graveyard once it has burnt; or coming to the table: unseen until its effect brings it.
+        if (burning) card.hidden = burning.until;
+        else if (coming) {
+          placed.add(n.uid);
+          card.origin = this.origin(n, coming.fx, start);
+          card.hidden = coming.start + 0.6;
+        }
+      } else if (coming && !card.origin && !card.acts.length && now <= coming.start + 0.1) card.origin = { x: 0, y: 1.4, z: 0 };
+      card.kind = n.kind;
+      card.player = n.player;
       if (card.key !== key) {
-        const material = card.face.material as MeshStandardMaterial;
-        material.map = this.textures.get(n.obj, n.obj, lang, pinned);
-        material.needsUpdate = true;
-        card.key = key;
+        const map = this.textures.get(n.obj, n.obj, lang, pinned);
+        // A card turning over shows its new face when its back is up (`fx/moves.ts`).
+        if (card.key && this.turning.has(n.uid)) card.next = { key, map, at: now + 0.3 };
+        else this.dress(card, key, map);
       }
       // Shadows behind a token pile are a little darker, as on the DOM board.
       (card.face.material as MeshStandardMaterial).color.setScalar(n.kind === "shadow" ? 0.7 : 1);
       // A pile is as thick as it is full: its body reaches down to the table.
       card.body.scale.y = n.count ? Math.max(1, n.pose.y / (CARD_THICKNESS + 0.001)) : 1;
       // Its glow (W6): a rim of the glow's color around it, which the bloom makes shine.
+      card.lit = !!n.glow;
       if (n.glow && !card.rim) {
         card.rim = new Mesh(this.geometry(n.pose.h / n.pose.w).rim, this.rimMaterial(n.glow));
         card.group.add(card.rim);
       }
       if (card.rim) {
-        card.rim.visible = !!n.glow;
+        card.rim.visible = card.lit;
         if (n.glow) card.rim.material = this.rimMaterial(n.glow);
       }
     }
     this.renderer.shadowMap.needsUpdate = true;
-    const targets = new Map(nodes.map((n) => [n.uid, n.pose]));
-    for (const [uid, card] of this.cards) {
-      if (targets.has(uid)) continue;
-      this.cardGroup.remove(card.group);
-      (card.face.material as MeshStandardMaterial).dispose();
-      (card.shade.material as MeshBasicMaterial).dispose();
-      this.cards.delete(uid);
-    }
-    this.springs.setTargets(targets, start);
+    this.springs.setTargets(new Map(nodes.map((n) => [n.uid, n.pose])), start, placed);
     for (const [uid, card] of this.cards) {
       const p = this.springs.pose(uid);
       if (p) this.place(card, p);
     }
     this.requestRender();
+  }
+
+  /** A card's meshes, not on the table yet. */
+  private body(n: CardNode): Body {
+    const g = this.geometry(n.pose.h / n.pose.w);
+    const material = new MeshStandardMaterial({ roughness: 0.55, metalness: 0 });
+    const burn = burnable(material, this.stage.noise);
+    this.diorama?.dressCard?.(material);
+    const face = new Mesh(g.face, material);
+    const body = new Mesh(g.body, this.edgeMat);
+    face.castShadow = true;
+    face.receiveShadow = true;
+    body.castShadow = true;
+    const shadeMaterial = new MeshBasicMaterial({ map: this.shadeMap, transparent: true, depthWrite: false, opacity: 0.5 });
+    shadeMaterial.toneMapped = false;
+    const shade = new Mesh(g.shade, shadeMaterial);
+    shade.renderOrder = 1;
+    const group = new Group();
+    group.add(face, body);
+    this.cardGroup.add(group, shade);
+    const { uid, kind, player } = n;
+    return {
+      uid,
+      group,
+      face,
+      body,
+      shade,
+      burn,
+      kind,
+      player,
+      rim: null,
+      key: "",
+      next: null,
+      acts: [],
+      hidden: 0,
+      origin: null,
+      back: null,
+      lit: false,
+      away: false,
+      fixed: null,
+    };
+  }
+
+  /**
+   * The cards that are no longer where they were: taken off, or kept on the table for the time of their effect (one that
+   * burns, or rises), the top of the pile they go to with them.
+   */
+  private release(nodes: readonly CardNode[]): void {
+    const at = new Map(nodes.map((n) => [n.uid, n]));
+    const waiting = new Map<string, number>();
+    const keep = (uid: string, body: Body, until: number) => {
+      body.fixed = { ...(this.springs.pose(uid) as CardPose) };
+      body.lit = false;
+      this.ghosts.add({ uid, body, until });
+      this.cards.delete(uid);
+    };
+    for (const [uid, body] of this.cards) {
+      const leaving = this.leaving.get(uid);
+      const n = at.get(uid);
+      if (!leaving || isPile(body.kind) || (n && !isPile(n.kind)) || !this.springs.pose(uid)) continue;
+      const until = leaving.start + leaving.life;
+      keep(uid, body, until);
+      if (n) waiting.set(`${n.kind}:${n.player}`, until);
+    }
+    for (const [uid, body] of this.cards) {
+      if (at.has(uid)) continue;
+      const until = isPile(body.kind) ? waiting.get(`${body.kind}:${body.player}`) : undefined;
+      if (until !== undefined && this.springs.pose(uid)) keep(uid, body, until);
+      else {
+        this.remove(body);
+        this.cards.delete(uid);
+      }
+    }
+  }
+
+  /** Where a card coming to the table starts from: the hand, the stack, a pile, its player's edge. */
+  private origin(n: CardNode, fx: Fx3d, start: (uid: string, target: CardPose) => CardPose | undefined): Origin {
+    const { pose } = n;
+    const pile = fx.from?.pile && fx.from.player ? this.piles.get(`${fx.from.pile}:${fx.from.player}`) : undefined;
+    if (pile) return { x: pile.x - pose.x, y: 0.3, z: pile.z - pose.z };
+    const seen = this.springs.seen(n.uid);
+    // From the hand or the stack it comes as it was held, facing the viewer.
+    if (seen)
+      return { x: seen.x - pose.x, y: seen.y - pose.y, z: seen.z - pose.z, scale: seen.w / pose.w, pitch: seen.y > 1 ? 0.9 : 0 };
+    const seat = this.seats.get(n.player);
+    if (fx.kind === "dust" && seat && !seat.mine)
+      return { x: seat.x - pose.x, y: 1.2, z: seat.z - seat.h / 2 - 0.8 - pose.z, pitch: 0.5 };
+    const from = start(n.uid, pose);
+    return from ? { x: from.x - pose.x, y: from.y - pose.y, z: from.z - pose.z, pitch: 0.5 } : { x: 0, y: 1, z: 0 };
+  }
+
+  /** The spells of the stack, where the DOM shows them: each leaves from there, its picture ready. */
+  setStack(items: readonly { uid: string; face: CardFace; x: number; z: number }[], lang: Lang): void {
+    for (const i of items) {
+      this.springs.remember(i.uid, { x: i.x, y: 1.1, z: i.z, w: 1.25, h: 1.5, rot: 0 });
+      this.textures.fetch(i.face, lang);
+    }
   }
 
   /** The cards of the hand (whole cards, unlit: their text keeps its colors); `source` says where the DOM lays them. */
@@ -988,6 +1154,8 @@ export class TableScene {
     const seen = new Set<string>();
     for (const c of cards) {
       seen.add(c.uid);
+      // (What it will show on the table, fetched now: played, it arrives with its picture.)
+      this.textures.fetch(c.face, lang);
       const key = textureKey(c.face, c.obj, lang, "full");
       let card = this.hand.get(c.uid);
       if (!card) {
@@ -1091,8 +1259,8 @@ export class TableScene {
     this.canvas.removeEventListener("webglcontextlost", this.onContextLost);
     this.post?.dispose();
     this.diorama?.dispose();
-    this.particles.dispose();
-    this.runes.dispose();
+    this.stage.dispose();
+    this.backMat?.dispose();
     for (const m of this.rimMaterials.values()) m.dispose();
     this.textures.dispose();
     this.grain.dispose();

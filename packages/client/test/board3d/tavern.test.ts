@@ -333,6 +333,9 @@ describe("how the hall takes the game", () => {
     expect(wound.cheer).toBeLessThan(blow.cheer as number);
     expect(blow).toEqual({ cheer: 1, flare: 1, awake: 1 });
     expect(wound.awake).toBe(0);
+    // (A player's own wound counts as much.)
+    expect(fx("wound", { amount: 7 })).toEqual(blow);
+    expect(fx("finale")).toMatchObject({ cheer: 1, awake: 1 });
     // A spell bursts over the round table and stirs the candles; an ability only sparks.
     expect(fx("rune", { rune: "spell" }).burst).toBe(1);
     expect(fx("rune", { rune: "spell" }).stir).toBeGreaterThan(0);

@@ -1,10 +1,13 @@
 /**
  * Synthesized sound cues (Web Audio), loaded on demand by sfx.ts: the musical and magical sounds of the game, while the
  * physical ones (cards, shuffle, lands, tokens) stay recorded samples (sounds.ts). Everything is in D, so the cues sound
- * like one family; a shared reverb and a gentle compressor glue them. Small random detuning keeps repeats alive.
- *
- * Instruments: FM bell, wooden pluck, glass, brass, pad (detuned saws), filtered noise, drum thump.
+ * like one family (`instruments.ts`). Small random detuning keeps repeats alive. The sounds of the 3D board's effects are
+ * in `scenes.ts`, in the same chunk.
  */
+import { bell, brass, busOf, envelope, heardFrom, noise, osc, pad, pluck, retune, thump, voice } from "./instruments";
+
+export { setRoom } from "./instruments";
+export { playScene, warmScenes } from "./scenes";
 
 export type SynthId =
   | "castW"
@@ -30,197 +33,10 @@ export type SynthId =
   | "win"
   | "lose";
 
-interface Bus {
-  c: AudioContext;
-  dry: AudioNode;
-  wet: AudioNode;
-  noise: AudioBuffer;
-}
-
-const buses = new WeakMap<AudioNode, Bus>();
-
-/** Hall reverb from a generated impulse response (decaying stereo noise), and a compressor before the output. */
-function busOf(c: AudioContext, out: AudioNode): Bus {
-  const known = buses.get(out);
-  if (known) return known;
-  const comp = c.createDynamicsCompressor();
-  comp.threshold.value = -14;
-  comp.ratio.value = 3;
-  comp.attack.value = 0.005;
-  comp.release.value = 0.2;
-  comp.connect(out);
-  const len = Math.floor(c.sampleRate * 2.2);
-  const ir = c.createBuffer(2, len, c.sampleRate);
-  for (let ch = 0; ch < 2; ch++) {
-    const d = ir.getChannelData(ch);
-    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3.2;
-  }
-  const verb = c.createConvolver();
-  verb.buffer = ir;
-  const wet = c.createGain();
-  wet.gain.value = 0.55;
-  wet.connect(verb).connect(comp);
-  const noise = c.createBuffer(1, c.sampleRate, c.sampleRate);
-  const n = noise.getChannelData(0);
-  for (let i = 0; i < n.length; i++) n[i] = Math.random() * 2 - 1;
-  const bus = { c, dry: comp, wet, noise };
-  buses.set(out, bus);
-  return bus;
-}
-
-/** MIDI note → frequency, with a small random detune (cents) shared by a whole cue. */
-let detune = 0;
-const hz = (note: number) => 440 * 2 ** ((note - 69 + detune / 100) / 12);
-// Notes (D-centred): D3 50, A3 57, D4 62, E4 64, F4 65, F#4 66, A4 69, B4 71, C5 72, D5 74, E5 76, F#5 78, A5 81, D6 86.
-
-/** An output for a voice: dry, and `send` to the reverb. */
-function voice(b: Bus, send: number): GainNode {
-  const g = b.c.createGain();
-  g.gain.value = 0;
-  g.connect(b.dry);
-  if (send > 0) {
-    const s = b.c.createGain();
-    s.gain.value = send;
-    g.connect(s).connect(b.wet);
-  }
-  return g;
-}
-
-/** Attack then exponential decay. */
-function envelope(g: GainNode, t: number, attack: number, peak: number, decay: number): void {
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.linearRampToValueAtTime(peak, t + attack);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
-}
-
-function osc(b: Bus, type: OscillatorType, freq: number, t: number, stop: number): OscillatorNode {
-  const o = b.c.createOscillator();
-  o.type = type;
-  o.frequency.setValueAtTime(freq, t);
-  o.start(t);
-  o.stop(stop);
-  return o;
-}
-
-/** FM bell: inharmonic `ratio` for a bell, 2 for glass, 1.41 for metal. */
-function bell(
-  b: Bus,
-  t: number,
-  note: number,
-  o: { dur?: number; gain?: number; ratio?: number; index?: number; send?: number } = {},
-) {
-  const { dur = 1.6, gain = 0.2, ratio = 3.5, index = 2, send = 0.45 } = o;
-  const f = hz(note);
-  const car = osc(b, "sine", f, t, t + dur + 0.1);
-  const mod = osc(b, "sine", f * ratio, t, t + dur + 0.1);
-  const depth = b.c.createGain();
-  depth.gain.setValueAtTime(f * index, t);
-  depth.gain.exponentialRampToValueAtTime(f * 0.02, t + dur);
-  mod.connect(depth).connect(car.frequency);
-  const out = voice(b, send);
-  envelope(out, t, 0.004, gain, dur);
-  car.connect(out);
-}
-
-/** Wooden pluck (marimba): the fundamental and a short fourth harmonic. */
-function pluck(b: Bus, t: number, note: number, o: { dur?: number; gain?: number; send?: number } = {}) {
-  const { dur = 0.7, gain = 0.25, send = 0.25 } = o;
-  const f = hz(note);
-  const out = voice(b, send);
-  envelope(out, t, 0.003, gain, dur);
-  osc(b, "sine", f, t, t + dur + 0.1).connect(out);
-  const click = voice(b, send);
-  envelope(click, t, 0.002, gain * 0.35, dur * 0.18);
-  osc(b, "sine", f * 4, t, t + dur * 0.2 + 0.05).connect(click);
-}
-
-/** Brass: a sawtooth through a low-pass that opens then closes. */
-function brass(b: Bus, t: number, note: number, o: { dur?: number; gain?: number; send?: number } = {}) {
-  const { dur = 0.6, gain = 0.12, send = 0.3 } = o;
-  const f = hz(note);
-  const lp = b.c.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.Q.value = 2;
-  lp.frequency.setValueAtTime(f * 1.2, t);
-  lp.frequency.linearRampToValueAtTime(f * 6, t + 0.06);
-  lp.frequency.exponentialRampToValueAtTime(f * 2, t + dur);
-  const out = voice(b, send);
-  envelope(out, t, 0.035, gain, dur);
-  for (const cents of [-7, 7]) {
-    const s = osc(b, "sawtooth", f, t, t + dur + 0.1);
-    s.detune.value = cents;
-    s.connect(lp);
-  }
-  lp.connect(out);
-}
-
-/** Pad: detuned saws, slow attack, closed low-pass. */
-function pad(
-  b: Bus,
-  t: number,
-  notes: number[],
-  o: { dur?: number; gain?: number; attack?: number; cutoff?: number; send?: number } = {},
-) {
-  const { dur = 2, gain = 0.05, attack = 0.35, cutoff = 1400, send = 0.6 } = o;
-  const lp = b.c.createBiquadFilter();
-  lp.type = "lowpass";
-  lp.frequency.value = cutoff;
-  const out = voice(b, send);
-  envelope(out, t, attack, gain, dur);
-  lp.connect(out);
-  for (const n of notes)
-    for (const cents of [-9, 0, 9]) {
-      const s = osc(b, "sawtooth", hz(n), t, t + attack + dur + 0.1);
-      s.detune.value = cents;
-      s.connect(lp);
-    }
-}
-
-/** Filtered noise: whoosh, crackle, dust, impact body; `to`: the filter sweeps to this frequency. */
-function noise(
-  b: Bus,
-  t: number,
-  o: {
-    dur?: number;
-    gain?: number;
-    type?: BiquadFilterType;
-    freq?: number;
-    to?: number;
-    q?: number;
-    send?: number;
-    attack?: number;
-  } = {},
-) {
-  const { dur = 0.3, gain = 0.2, type = "lowpass", freq = 1000, to, q = 0.8, send = 0.2, attack = 0.005 } = o;
-  const src = b.c.createBufferSource();
-  src.buffer = b.noise;
-  src.loop = true;
-  const f = b.c.createBiquadFilter();
-  f.type = type;
-  f.Q.value = q;
-  f.frequency.setValueAtTime(freq, t);
-  if (to) f.frequency.exponentialRampToValueAtTime(to, t + attack + dur);
-  const out = voice(b, send);
-  envelope(out, t, attack, gain, dur);
-  src.connect(f).connect(out);
-  src.start(t, Math.random() * 0.5);
-  src.stop(t + attack + dur + 0.1);
-}
-
-/** Drum thump: a sine whose pitch drops. */
-function thump(b: Bus, t: number, o: { from?: number; to?: number; dur?: number; gain?: number; send?: number } = {}) {
-  const { from = 130, to = 45, dur = 0.35, gain = 0.6, send = 0.15 } = o;
-  const s = osc(b, "sine", from, t, t + dur + 0.1);
-  s.frequency.exponentialRampToValueAtTime(to, t + dur * 0.8);
-  const out = voice(b, send);
-  envelope(out, t, 0.003, gain, dur);
-  s.connect(out);
-}
-
-/** Plays cue `id` at context time `t`, `gain` × its own level, on `out`. */
-export function playSynth(c: AudioContext, out: AudioNode, id: SynthId, t: number, gain = 1): void {
-  const b = busOf(c, out);
-  detune = (Math.random() - 0.5) * 16;
+/** Plays cue `id` at context time `t`, `gain` × its own level, on `out`, heard from `side` (-1: left, 1: right). */
+export function playSynth(c: BaseAudioContext, out: AudioNode, id: SynthId, t: number, gain = 1, side = 0): void {
+  const b = heardFrom(busOf(c, out), t, side);
+  retune();
   const g = (x: number) => x * gain;
   switch (id) {
     // Casting: a timbre per color of mana.

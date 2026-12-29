@@ -43,6 +43,7 @@ type DevWindow = {
     clock(): number;
     quality(): string;
     particles(): number;
+    unseen(): number;
     renders(): number;
     builds(): number;
   };
@@ -280,6 +281,10 @@ await page.screenshot({ path: `${OUT}/2-attack.png` });
 await page.locator(".main-button").click();
 await page.waitForTimeout(700);
 await page.screenshot({ path: `${OUT}/2b-combat.png` });
+check(await idle(), "after the combat, the board stops drawing");
+// Its effects over, every card is there again: none left burnt, away or waiting for an effect that has played.
+const unseen = await page.evaluate(() => (window as unknown as DevWindow).__board3d?.unseen() ?? -1);
+check(unseen === 0, "every card of the table is drawn once its effects are over", unseen);
 await aligned(page, "attack");
 
 // 2. A lost WebGL context: back to the DOM board.
@@ -459,7 +464,10 @@ for (const diorama of ["tavern", "shrine", "neon"].filter((id) => existsSync(`da
       await new Promise((r) => setTimeout(r, 100));
     const before = w.__board3d?.renders() ?? 0;
     const clock = w.__board3d?.clock() ?? 0;
-    for (let i = 0; i < 300 && (w.__board3d?.renders() ?? 0) < before + 3; i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 300; i++) {
+      if ((w.__board3d?.renders() ?? 0) >= before + 3 && (w.__board3d?.clock() ?? 0) >= clock + 0.2) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     return {
       quality: w.__board3d?.quality(),
       rate: w.__board3d?.ambient(),
@@ -473,8 +481,8 @@ for (const diorama of ["tavern", "shrine", "neon"].filter((id) => existsSync(`da
     `the ${diorama} in Medium: drawn between moves (30 pictures a second)`,
     lively,
   );
-  // (A picture counts for a quarter of a second at most, and two may come close together: `quality.test.ts` checks the
-  // clock to the thousandth.)
+  // (Waited for: three pictures are a tenth of a second on a fast machine, three quarters on a slow one. `quality.test.ts`
+  // checks the clock to the thousandth.)
   check(lively.seconds >= 0.2, `the ${diorama} in Medium: its time goes on with the pictures`, lively);
   await ctx.close();
 }

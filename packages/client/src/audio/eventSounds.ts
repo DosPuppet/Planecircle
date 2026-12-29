@@ -1,9 +1,12 @@
 /**
  * Engine events → sound effects (pure function, tested): which sound, and when.
  * The delays follow those of the visual effects of playEffects (store.ts): a step of 0.22 s per damage,
- * life gain or death, so that the hit is heard when the flash shows.
+ * life gain or death, so that the hit is heard when the flash shows. The 3D board plays the sounds of its own effects instead
+ * (`fxSounds.ts`), and of these only what it does not show.
  */
 import type { CardFace, GameEvent, GameView } from "@mtgx/engine";
+import { MAX_DELAY, STEP } from "../board/beats";
+import type { Shape } from "./scenes";
 import type { SoundKey } from "./sounds";
 
 export interface Cue {
@@ -12,10 +15,10 @@ export interface Cue {
   delay: number;
   /** Volume multiplier (stacks of grouped sounds: a little louder). */
   gain: number;
+  /** What it is made of, how strong, how long, from which side (the 3D board). */
+  shape?: Shape;
 }
 
-const STEP = 0.22;
-const MAX_DELAY = 2.2;
 /** Beyond this, a series of the same sound (12 tokens dying) is played only once, louder. */
 const MAX_REPEAT = 3;
 

@@ -48,9 +48,14 @@ export class Springs {
 
   /**
    * The cards and where they must go. A new card starts at its last known pose, else at `start(uid, target)` (else at
-   * its target); the cards gone are forgotten (their last pose kept).
+   * its target); the cards gone are forgotten (their last pose kept). `placed`: new cards at their place at once (their
+   * arrival is an act, `fx/moves.ts`).
    */
-  setTargets(targets: Map<string, CardPose>, start: (uid: string, target: CardPose) => CardPose | undefined): void {
+  setTargets(
+    targets: Map<string, CardPose>,
+    start: (uid: string, target: CardPose) => CardPose | undefined,
+    placed: ReadonlySet<string> = new Set(),
+  ): void {
     for (const [uid, s] of this.springs) {
       if (targets.has(uid)) continue;
       this.last.set(uid, s.pose);
@@ -62,7 +67,7 @@ export class Springs {
         s.target = { ...target };
         continue;
       }
-      const from = this.last.get(uid) ?? start(uid, target) ?? target;
+      const from = placed.has(uid) ? target : (this.last.get(uid) ?? start(uid, target) ?? target);
       this.springs.set(uid, { pose: { ...from }, vel: zero(), target: { ...target } });
     }
   }
@@ -86,7 +91,10 @@ export class Springs {
     return this.springs.get(uid)?.pose;
   }
 
-  /** A jolt (a card hit): thrown off its place by up to `amount` in a random direction, it springs back. */
+  /**
+   * A jolt: thrown off its place by up to `amount` in a random direction, it springs back. (The native client's; the
+   * board's own cards reel, `fx/moves.ts`.)
+   */
   kick(uid: string, amount: number, random = Math.random): void {
     const s = this.springs.get(uid);
     if (!s || this.speed === Number.POSITIVE_INFINITY) return;
@@ -94,6 +102,11 @@ export class Springs {
     s.pose.x += Math.cos(a) * amount;
     s.pose.z += Math.sin(a) * amount;
     s.pose.y += amount * 0.6;
+  }
+
+  /** Where a card that is not on the table was last seen (the hand, a battlefield it left). */
+  seen(uid: string): CardPose | undefined {
+    return this.last.get(uid);
   }
 
   /** Where this card is going (a card arriving: its place on the table, not where it flies from). */

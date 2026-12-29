@@ -40,6 +40,14 @@ describe("3D board motion", () => {
     expect(springs.pose("b")).toEqual(pose(1, 7));
   });
 
+  it("a card its own arrival brings is at its place at once; where it was seen last is known", () => {
+    const springs = new Springs();
+    springs.remember("a", pose(1, 7));
+    expect(springs.seen("a")).toEqual(pose(1, 7));
+    springs.setTargets(new Map([["a", pose(3)]]), () => pose(9), new Set(["a"]));
+    expect(springs.pose("a")).toEqual(pose(3));
+  });
+
   it("retargeted in flight, a card turns towards the new place; reduced motion jumps at once", () => {
     const springs = new Springs();
     springs.setTargets(new Map([["a", pose(0)]]), () => undefined);

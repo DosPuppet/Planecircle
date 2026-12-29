@@ -9,6 +9,8 @@ import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 
+import type { Wave } from "./fx/lens";
+
 /** Only what is brighter than the lit table blooms: emissive rims and flames (linear luminance). */
 const THRESHOLD = 1;
 const STRENGTH = 0.24;
@@ -19,6 +21,8 @@ export interface BoardPost {
   /** Size of the drawing (CSS px; the renderer's pixel ratio applies). */
   setSize(width: number, height: number, pixelRatio: number): void;
   render(): void;
+  /** The waves that bend the picture now (a hard blow, `fx/lens.ts`), if it can. */
+  bend?(waves: readonly Wave[]): void;
   dispose(): void;
 }
 

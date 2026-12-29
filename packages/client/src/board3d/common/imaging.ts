@@ -23,6 +23,7 @@ import {
   WebGLRenderTarget,
 } from "three";
 import { FullScreenQuad } from "three/examples/jsm/postprocessing/Pass.js";
+import { WAVES, type Wave } from "../fx/lens";
 import type { BoardPost } from "../post";
 
 const QUAD = /* glsl */ `
@@ -196,14 +197,34 @@ uniform vec3 uShadows;
 uniform vec3 uLights;
 uniform float uSaturation;
 uniform float uVignette;
+/** The waves of a hard blow: center, radius, strength (shares of the picture's height). */
+uniform vec4 uWaves[${WAVES}];
+uniform float uAspect;
 ${SMOOTH}
 void main() {
   float shade;
-  vec4 mist = mistSmooth(vUv, shade);
-  vec3 c = texture2D(tScene, vUv).rgb;
+  vec2 at = vUv;
+  float split = 0.0;
+  for (int i = 0; i < ${WAVES}; i++) {
+    if (uWaves[i].w <= 0.0) continue;
+    vec2 d = (vUv - uWaves[i].xy) * vec2(uAspect, 1.0);
+    float r = max(length(d), 1e-4);
+    float k = (r - uWaves[i].z) / 0.055;
+    float push = exp(-k * k) * uWaves[i].w;
+    at -= d / r * push * vec2(1.0 / uAspect, 1.0);
+    split += push;
+  }
+  vec4 mist = mistSmooth(at, shade);
+  vec3 c = texture2D(tScene, at).rgb;
+  // The crest of a wave parts the colors, as glass does.
+  if (split > 0.0) {
+    vec2 part = normalize(at - vUv + 1e-6) * split * 0.25;
+    c.r = texture2D(tScene, at + part).r;
+    c.b = texture2D(tScene, at - part).b;
+  }
   // What gives light keeps it.
   c *= mix(shade, 1.0, smoothstep(1.0, 3.0, max(c.r, c.g)));
-  c = c * mist.a + mist.rgb + texture2D(tBloom, vUv).rgb * uBloom;
+  c = c * mist.a + mist.rgb + texture2D(tBloom, at).rgb * uBloom;
   vec2 v = vUv - 0.5;
   c *= 1.0 - uVignette * smoothstep(0.1, 0.62, dot(v, v));
   c = ACESFilmicToneMapping(c);
@@ -350,6 +371,8 @@ export class ImageWithAir implements BoardPost {
         uVignette: { value: o.grade.vignette },
         toneMappingExposure: { value: 1 },
         tShade: { value: this.shade?.texture ?? null },
+        uWaves: { value: Array.from({ length: WAVES }, () => new Vector4()) },
+        uAspect: { value: 1 },
       },
       this.shade ? { SHADED: 1 } : {},
     );
@@ -371,6 +394,15 @@ export class ImageWithAir implements BoardPost {
       mw = Math.max(1, Math.round(mw / 2));
       mh = Math.max(1, Math.round(mh / 2));
     }
+  }
+
+  bend(waves: readonly Wave[]): void {
+    const { uWaves, uAspect } = this.output.uniforms as { uWaves: { value: Vector4[] }; uAspect: { value: number } };
+    uAspect.value = this.scene.width / this.scene.height;
+    uWaves.value.forEach((v, i) => {
+      const w = waves[i];
+      v.set(w?.x ?? 0, w?.y ?? 0, w?.radius ?? 0, w?.strength ?? 0);
+    });
   }
 
   private pass(material: ShaderMaterial, to: WebGLRenderTarget | null) {

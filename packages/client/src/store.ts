@@ -43,6 +43,7 @@ import {
 import { create } from "zustand";
 import { soundsFor } from "./audio/eventSounds";
 import { playSound, preloadSounds } from "./audio/sfx";
+import { AT_ONCE, type Beats, beatsAt, leadOf, MAX_DELAY, STEP } from "./board/beats";
 import { findObjectEl } from "./board/layout";
 import {
   type Arena3d,
@@ -513,6 +514,8 @@ export interface AppliedUpdate {
   view: GameView;
   prev: GameView | null;
   faces: Extract<FromWorker, { type: "update" }>["faces"];
+  /** The board's beats; `AT_ONCE`: no 3D board plays its sounds, the store did. */
+  beats: Beats;
 }
 const updateListeners = new Set<(u: AppliedUpdate) => void>();
 
@@ -611,12 +614,19 @@ function rectOf(id: string): Fx["rect"] {
 }
 
 /** Turns the events of an update into staggered visual effects. */
-function playEffects(view: GameView, events: GameEvent[], faces: Record<string, CardFace>): void {
+/** The beats of the board on the screen: the 3D board's cards take time to land and to strike, the DOM's none. */
+export function boardBeats(): Beats {
+  if (!useGame.getState().board3dQuality || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return AT_ONCE;
+  return beatsAt(fastMode() ? 5 : 1);
+}
+
+function playEffects(view: GameView, events: GameEvent[], faces: Record<string, CardFace>, beats: Beats): void {
   const store = useGame;
   const fresh: Fx[] = [];
+  const lead = leadOf(events, beats);
   let step = 0;
   const push = (kind: Fx["kind"], target: string, amount: number) => {
-    fresh.push({ id: ++fxId, kind, target, amount, delay: Math.min(step * 0.22, 2.2), rect: rectOf(target) });
+    fresh.push({ id: ++fxId, kind, target, amount, delay: lead + Math.min(step * STEP, MAX_DELAY), rect: rectOf(target) });
     step += 1;
   };
   let banner: Store["turnBanner"] = null;
@@ -1738,9 +1748,11 @@ export const useGame = create<Store>((set, get) => {
         set({ localMatch: { ...m, wins, winner: decided ? (winner ?? "draw") : null } });
       }
       const lines = describeEvents(events, view, faces, get().lang, get().view);
-      for (const cue of soundsFor(events, view, get().view, faces)) playSound(cue.key, cue);
-      playEffects(view, events, faces);
-      for (const listener of updateListeners) listener({ events, view, prev: get().view, faces });
+      const beats = boardBeats();
+      // (The 3D board plays the sounds of its own effects.)
+      if (beats === AT_ONCE) for (const cue of soundsFor(events, view, get().view, faces)) playSound(cue.key, cue);
+      playEffects(view, events, faces, beats);
+      for (const listener of updateListeners) listener({ events, view, prev: get().view, faces, beats });
       const changed = pendingKey(get().view) !== pendingKey(view);
       // Soft pass: an opponent's spell or ability hands back control; the pass until the end of the turn stops there.
       const st = get().settings;

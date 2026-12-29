@@ -144,6 +144,8 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 
 export class CardTextures {
   private cache: Lru<CanvasTexture>;
+  /** The art asked for in advance. */
+  private fetched = new Set<string>();
   /** Card images asked for, and those arrived or failed (the loading screen waits for them). */
   started = 0;
   settled = 0;
@@ -190,6 +192,15 @@ export class CardTextures {
     }
     this.cache.set(key, texture, bytes(canvas.width, canvas.height), pinned);
     return texture;
+  }
+
+  /** Asks for the art of a card about to come to the table: the browser keeps it, its face is painted at once. */
+  fetch(face: CardFace, lang: Lang): void {
+    if (face.defId === HIDDEN_CARD_ID) return;
+    const src = faceArt(face, lang)?.src;
+    if (!src || this.fetched.has(src)) return;
+    this.fetched.add(src);
+    void loadImage(src).catch(() => {});
   }
 
   /** Paints the whole card once its image arrives (else the frame and the name stay). */

@@ -2,7 +2,7 @@
 import type { ObjectView } from "@mtgx/engine";
 import { describe, expect, it } from "vitest";
 import { PERM_RATIO } from "../../src/board/layout";
-import { pileNodes, tableNodes } from "../../src/board3d/model";
+import { pileNodes, pilePlace, tableNodes } from "../../src/board3d/model";
 import { PX, seatTable } from "../../src/board3d/seats";
 
 const card = (id: string, controller: string, types: ObjectView["types"], over: Partial<ObjectView> = {}) =>
@@ -101,5 +101,11 @@ describe("3D board piles", () => {
     expect(of("them", "exile")).toBeUndefined();
     expect(of("them", "library")?.pose.z).toBeLessThan(0);
     expect(of("me", "exile")?.uid).toBe("ugone");
+    // (Where a pile will be is known while it is empty: what goes there has somewhere to fly.)
+    const seat = table.seats.find((s) => s.player === "me") as (typeof table.seats)[number];
+    expect(pilePlace(table, seat, "graveyard")).toMatchObject({
+      x: of("me", "graveyard")?.pose.x,
+      z: of("me", "graveyard")?.pose.z,
+    });
   });
 });

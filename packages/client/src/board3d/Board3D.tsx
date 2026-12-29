@@ -5,11 +5,15 @@
  * with the DOM board's own code. Loaded on demand (chunks `board3d` and `three`).
  */
 import "./board3d.css";
-import { msg, type ObjectView, type PlayerView } from "@mtgx/engine";
+import { type CardFace, msg, type ObjectView, type PlayerView } from "@mtgx/engine";
 import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { Cue } from "../audio/eventSounds";
+import { boardSounds, fxSounds } from "../audio/fxSounds";
 import { useArenaMusic } from "../audio/music";
+import { enterRoom, playSound } from "../audio/sfx";
 import { Arrows } from "../board/Arrows";
 import { ActionPanel, CenterStrip, Hand, OpponentHand, PlayerBar, useBoardTheme, usePermanentGlow } from "../board/Board";
+import { AT_ONCE } from "../board/beats";
 import { Card } from "../board/Card";
 import { Effects } from "../board/Effects";
 import { handGlow, playableCards } from "../board/glows";
@@ -18,11 +22,11 @@ import { StackReveal } from "../board/StackReveal";
 import { fastMode } from "../fast";
 import { probe3d } from "../graphics";
 import { useT } from "../localize";
-import { myActions, subscribeUpdates, useGame } from "../store";
+import { boardBeats, myActions, playbackTimes, subscribeUpdates, useGame } from "../store";
 import { type Arena, loadArena } from "./assets";
 import { frameKept, frameSeats, heldMeasures, type Measures, type Room, roomOn, viewProjection } from "./camera";
 import { DIORAMA_ROOM } from "./diorama";
-import { fxFor } from "./fxmap";
+import { comes, type Fx3d, fxFor, resolvingFx, type Spot } from "./fxmap";
 import { type CardNode, pileNodes, tableNodes } from "./model";
 import {
   type CardPose,
@@ -48,6 +52,12 @@ const settledAt = new Map<string, Quality>();
 
 /** A window being resized: its table is laid out again once it has kept still this long (ms). */
 const STILL = 300;
+
+/** An update's first picture comes once the page is laid out: its first sounds wait as long (s). */
+const FIRST_HEARD = 0.03;
+
+/** An attacker is held this high over the table (world units), its shadow under it. */
+const RAISED = 0.09;
 
 const translate = (x: number, y: number): Mat4 => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, 0, 1];
 
@@ -87,7 +97,10 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   const topRef = useRef<HTMLDivElement>(null);
   const centerRef = useRef<HTMLDivElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const pulseRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<TableScene | null>(null);
+  /** Plays the sounds of a list of effects, for a viewer. */
+  const hearRef = useRef<((fx: Fx3d[], me: string) => void) | null>(null);
   const [m, setMeasures] = useState<Measures>({ w: 0, h: 0, top: 0, center: 0, bottom: 0 });
   // Loading screen: the arena (its share of files), then the card images on the table; then it fades out.
   const [arenaShare, setArenaShare] = useState(0);
@@ -194,8 +207,47 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       onFail();
       return;
     }
-    // The effects (W7): each update played on the table, before the store changes (the cards still where they were).
-    const unsubscribe = subscribeUpdates((u) => scene.play(fxFor(u.events, u.view, u.prev, u.faces)));
+    // The effects (W7, PLAN-AC): each update played on the table, before the store changes (the cards still where they
+    // were); what they do outside the canvas.
+    // Their sounds with them: at once, but for the cards that come, whose place (so the side) is known a moment later.
+    const waiting = new Set<ReturnType<typeof setTimeout>>();
+    const play = (cues: Cue[], late = 0) => {
+      for (const cue of cues) playSound(cue.key, { ...cue, delay: Math.max(FIRST_HEARD, cue.delay - late), gap: 0 });
+    };
+    const earOf = (me: string) => ({ me, side: (spot: Spot) => scene.side(spot), speed });
+    hearRef.current = (fx, me) => play(fxSounds(fx, earOf(me)));
+    const unsubscribe = subscribeUpdates((u) => {
+      const fx = fxFor(u.events, u.view, u.prev, u.faces, u.beats);
+      scene.play(fx);
+      if (u.beats === AT_ONCE) return;
+      const ear = earOf(u.view.viewer);
+      const there = fx.filter((f) => !comes(f));
+      play(boardSounds(there, ear, u.events, u.view, u.prev, u.faces));
+      if (there.length === fx.length) return;
+      const since = performance.now();
+      const timer = setTimeout(() => {
+        waiting.delete(timer);
+        play(fxSounds(fx.filter(comes), ear), (performance.now() - since) / 1000);
+      }, 40);
+      waiting.add(timer);
+    });
+    enterRoom(arenaId);
+    scene.stackAt = (uid) => stackSeen.current.get(uid);
+    scene.onAway = (uid, away) =>
+      boardRef.current?.querySelector(`.p3[data-uid="${CSS.escape(uid)}"]`)?.toggleAttribute("data-away", away);
+    scene.onShake = (x, y) => {
+      for (const el of boardRef.current?.querySelectorAll<HTMLElement>(".bf3d, .piles3d") ?? [])
+        el.style.translate = x || y ? `${x.toFixed(1)}px ${y.toFixed(1)}px` : "";
+    };
+    scene.onPulse = (color, strength) => {
+      const el = pulseRef.current;
+      if (!el) return;
+      el.style.setProperty("--pulse", color);
+      el.animate([{ opacity: 0 }, { opacity: strength, offset: 0.12 }, { opacity: 0 }], {
+        duration: 850 / speed,
+        easing: "ease-out",
+      });
+    };
     // The arena (W5), when it was built: the board plays on the plain table until it has loaded.
     let alive = true;
     let arena: Arena | null = null;
@@ -218,6 +270,9 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       alive = false;
       useGame.getState().setBoard3dQuality(null);
       unsubscribe();
+      for (const timer of waiting) clearTimeout(timer);
+      hearRef.current = null;
+      enterRoom(null);
       scene.dispose();
       arena?.dispose();
       sceneRef.current = null;
@@ -255,6 +310,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   // Each card with its glow: the proxy's CSS ring and the mesh's rim (W6) show the same state.
   const nodes = (view && m.w ? tableNodes(view, table, uiKey, attacking).nodes : []).map((n) => ({
     ...n,
+    pose: n.kind === "permanent" && attacking(n.obj) ? { ...n.pose, y: n.pose.y + RAISED } : n.pose,
     glow: n.kind === "permanent" || n.kind === "attachment" ? glow(n.obj) : null,
   }));
   const piles = view && m.w ? pileNodes(view, table) : [];
@@ -277,14 +333,27 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
     const inv = invert(vp);
     if (!board || !view || !inv || !m.w) return;
     const box = board.getBoundingClientRect();
+    const shown: { uid: string; face: CardFace; x: number; z: number }[] = [];
     for (const item of view.stack) {
       const el = board.querySelector(`.stack [data-oid="${CSS.escape(item.id)}"]`);
       if (!el) continue;
       const r = el.getBoundingClientRect();
       const p = pointerToTable(inv, { w: m.w, h: m.h }, (r.left + r.right) / 2 - box.left, (r.top + r.bottom) / 2 - box.top);
-      if (p) stackSeen.current.set(item.uid, p);
+      if (!p) continue;
+      stackSeen.current.set(item.uid, p);
+      if (item.kind === "spell" && !item.copy) shown.push({ uid: item.uid, face: item, ...p });
     }
+    if (shown.length) sceneRef.current?.setStack(shown, lang);
   });
+  // A spell or an ability shown as it resolves: its magic gathers, then flies so as to strike with its update.
+  const resolving = useGame((s) => s.resolving);
+  useEffect(() => {
+    const { view: now, pace } = useGame.getState();
+    if (resolving?.outcome !== "resolve" || !now) return;
+    const fx = resolvingFx(resolving.item, now, playbackTimes(pace).show / 1000);
+    sceneRef.current?.play(fx);
+    if (sceneRef.current && boardBeats() !== AT_ONCE) hearRef.current?.(fx, now.viewer);
+  }, [resolving]);
   // A card seen nowhere before: from the stack, a token from above, any other card dropping onto the table; none at the
   // first drawing (the board appears as it is).
   const drawn = useRef(false);
@@ -416,6 +485,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       clock: () => sceneRef.current?.clock ?? 0,
       quality: () => sceneRef.current?.quality,
       particles: () => sceneRef.current?.particlesAlive ?? 0,
+      unseen: () => sceneRef.current?.unseen ?? 0,
       renders: () => sceneRef.current?.renders ?? 0,
       builds: () => sceneRef.current?.builds ?? 0,
       debugScene: () => sceneRef.current,
@@ -465,6 +535,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
       <div
         key={n.uid}
         className={`p3 ${n.kind}`}
+        data-uid={n.uid}
         style={{ transform: cssMatrix(matrix), zIndex: n.layer + 1 }}
         data-oids={n.pile?.join(" ")}
       >
@@ -518,6 +589,7 @@ export default function Board3D({ arena: arenaId, onFail }: { arena: string; onF
   return (
     <div className="board board3d" id="board" data-board={theme} ref={boardRef}>
       <canvas className="board3d-canvas" ref={canvasRef} />
+      <div className="board3d-pulse" ref={pulseRef} aria-hidden="true" />
       {m.w > 0 &&
         table.seats.map((seat) => {
           const r = projectRect(vp, size, table, seat.zone);

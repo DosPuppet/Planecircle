@@ -38,7 +38,8 @@ export const MAGIC: Record<string, string> = {
 /** What an effect of the game asks of the hall. */
 export function moved(fx: Pick<Fx3d, "kind" | "amount" | "rune">): Partial<Mood> {
   switch (fx.kind) {
-    case "burst": {
+    case "burst":
+    case "wound": {
       // A scratch, a wound, a blow to remember.
       const hard = Math.min(1, (fx.amount ?? 1) / 6);
       return { cheer: 0.25 + 0.75 * hard, flare: 0.3 + 0.7 * hard, awake: hard >= 0.8 ? 1 : 0 };
@@ -47,11 +48,24 @@ export function moved(fx: Pick<Fx3d, "kind" | "amount" | "rune">): Partial<Mood>
       return { cheer: 0.7, flare: 0.5, awake: 0.6 };
     case "clash":
       return { cheer: 0.45 };
+    case "charge":
+      return { cheer: 0.35, stir: 0.2 };
+    case "bolt":
+    case "nova":
+      return { burst: 0.7, flare: 0.35, stir: 0.4 };
+    case "shatter":
+      return { cheer: 0.6, burst: 0.8 };
+    case "crown":
+      return { cheer: 0.8, flare: 0.4 };
+    case "finale":
+      return { cheer: 1, flare: 1, burst: 1, awake: 1 };
     case "heal":
       return { cheer: 0.4 };
     case "rune":
       return fx.rune === "ability" ? { burst: 0.35 } : { burst: 1, stir: fx.rune === "spell" ? 0.45 : 0 };
     case "spawn":
+    case "depart":
+    case "flip":
       return { burst: 0.4 };
     case "sweep":
       return { stir: 0.3 };
